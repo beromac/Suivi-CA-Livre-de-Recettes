@@ -384,3 +384,23 @@ export function depensesParCategorie(data, year) {
   const total = round2(list.reduce((s, [, v]) => s + v, 0));
   return list.map(([k, v]) => ({ categorie: k, label: CATEGORIES[k], montant: v, part: total ? v / total : 0 }));
 }
+
+/* ---------- Déclarations URSSAF : suivi « faite » + justificatifs (stockées dans le magasin documents) ---------- */
+export const declId = (year, start, end) => `urssaf-decl-${year}-${start}-${end}`;
+export const estDeclaration = (d) => d && d.kind === 'declaration';
+
+/** Déclaration enregistrée pour une période (ou null). */
+export const declarationDe = (data, year, p) => (data.documents || []).find((d) => d.id === declId(year, p.start, p.end)) || null;
+
+/** Avancement des déclarations d'une année : { total, faites, aFaire[] } (périodes déjà terminées seulement pour aFaire). */
+export function avancementDeclarations(data, year, periodicite, aujourdhui) {
+  const list = periodes(data, year, periodicite);
+  let faites = 0; const aFaire = [];
+  const [ty, tm] = [Number(aujourdhui.slice(0, 4)), Number(aujourdhui.slice(5, 7))];
+  for (const p of list) {
+    const d = declarationDe(data, year, p);
+    if (d && d.fait) faites++;
+    else if (year < ty || (year === ty && p.end < tm)) aFaire.push(p);
+  }
+  return { total: list.length, faites, aFaire, periodes: list };
+}

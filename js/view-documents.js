@@ -1,7 +1,7 @@
 // Documents administratifs : attestations URSSAF, assurance RCP, avis d'imposition, Kbis/INSEE, contrats…
 // Chaque document peut avoir une date d'échéance (ex. fin de validité de l'attestation RCP) : une alerte s'affiche.
 import { state, hooks, saveDocument, deleteDocument } from './state.js';
-import { CATEGORIES_DOC, statutDocument } from './calc.js';
+import { CATEGORIES_DOC, statutDocument, estDeclaration } from './calc.js';
 import { esc, fmtDate, today, uid } from './util.js';
 import { openModal, confirmBox, toast, field, options, FilePicker, viewFile } from './ui.js';
 
@@ -29,7 +29,7 @@ export function alerteHtml(data) {
 
 export function render() {
   const { data } = state;
-  const docs = [...(data.documents || [])];
+  const docs = (data.documents || []).filter((d) => !estDeclaration(d));
   const groups = Object.entries(CATEGORIES_DOC).map(([k, label]) => [k, label, docs.filter((d) => (CATEGORIES_DOC[d.categorie] ? d.categorie : 'autre') === k)
     .sort((a, b) => String(b.dateDocument || '').localeCompare(String(a.dateDocument || '')))]).filter((g) => g[2].length);
 
@@ -48,7 +48,7 @@ export function render() {
 
   const html = `
     <div class="page-head"><h1>Documents administratifs</h1><button class="btn primary" data-new>＋ Ajouter un document</button></div>
-    <p class="muted">Gardez ici vos documents importants (attestation de vigilance URSSAF, assurance RCP, avis d'imposition, Kbis / avis de situation INSEE, contrats…). Ils sont sauvegardés et synchronisés comme le reste. Indiquez une date d'échéance pour être prévenu avant l'expiration.</p>
+    <p class="muted">Gardez ici vos documents importants (attestation de vigilance URSSAF, assurance RCP, avis d'imposition, Kbis / avis de situation INSEE, contrats…). Ils sont sauvegardés et synchronisés comme le reste. Indiquez une date d'échéance pour être prévenu avant l'expiration. Les déclarations URSSAF cochées « faites » et leurs justificatifs se trouvent dans la page <a href="#/urssaf">URSSAF</a>.</p>
     ${alerteHtml(data)}
     ${groups.length ? groups.map(([k, label, list]) => `<h2>${esc(label)} <span class="badge">${list.length}</span></h2><div class="docs">${list.map(card).join('')}</div>`).join('')
       : '<div class="card"><p>Aucun document pour le moment.</p><p class="muted">Exemples : attestation d\'assurance RCP, attestation de vigilance URSSAF, avis de situation INSEE, avis de CFE.</p></div>'}`;
@@ -63,8 +63,8 @@ export function render() {
   };
 }
 
-export function openDocumentForm(d) {
-  const cur = d || { titre: '', categorie: 'assurance', organisme: '', reference: '', dateDocument: today(), dateEcheance: '', notes: '', fileIds: [] };
+export function openDocumentForm(d, preset = {}, onDone) {
+  const cur = d || { titre: '', categorie: 'assurance', organisme: '', reference: '', dateDocument: today(), dateEcheance: '', notes: '', fileIds: [], ...preset };
   const modal = openModal({
     title: d ? 'Modifier le document' : 'Nouveau document',
     body: `<form class="form">
@@ -92,6 +92,6 @@ export function openDocumentForm(d) {
     const fd = Object.fromEntries(new FormData(e.target));
     const fileIds = await fp.commit();
     await saveDocument({ id: d ? d.id : uid(), titre: fd.titre, categorie: fd.categorie, organisme: fd.organisme, reference: fd.reference, dateDocument: fd.dateDocument, dateEcheance: fd.dateEcheance, notes: fd.notes, fileIds });
-    await fp.cleanup(); modal.close(); toast('Document enregistré'); hooks.render();
+    await fp.cleanup(); modal.close(); toast('Document enregistré'); hooks.render(); if (onDone) onDone();
   });
 }

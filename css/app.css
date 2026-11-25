@@ -245,3 +245,16 @@ table.compare td.num { white-space: nowrap; }
 details.detail { margin: .6rem 0 1rem; }
 @media print { .tabs { display: none; } }
 .notice.ok { background: var(--accent-soft); }
+
+/* Impression groupée : récapitulatif + livres sur une même feuille */
+.sheet.combo { font-size: 9pt; }
+.sheet.combo table { font-size: 7.5pt; } .sheet.combo th { font-size: 7pt; }
+.sheet.combo th, .sheet.combo td { padding: .8mm 1.2mm; }
+.sheet.combo h2.combo-title { font-size: 11pt; margin: 4mm 0 1.5mm; padding-bottom: 1mm; border-bottom: 1px solid #111; }
+.sheet.combo .combo-part + .combo-part { margin-top: 3mm; }
+.sheet.combo .doc-head { margin-bottom: 2mm; }
+.sheet.combo .combo-part:first-child .charts-block { break-before: page; }
+.decl-ok { border-left: 4px solid var(--ok, #2a8a4a); }
+.decl-head { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin-top: .6rem; }
+.decl-head label.check { font-weight: 600; }
+.hist td, .hist th { white-space: nowrap; }

@@ -91,3 +91,9 @@ Si vous modifiez des fichiers, changez le numéro de version `CACHE` dans `sw.js
 - Les frais kilométriques **ne se déclarent pas en micro-entreprise** (l'abattement les couvre) ; ils ne servent qu'au régime réel ou aux frais réels d'un salarié.
 - **Comparer les structures** : micro, EI au réel, EURL (IS), SASU. Estimation du net restant, verdict, CA de bascule et courbe selon le CA. Hypothèses modifiables ; simulation indicative, à valider avec un expert-comptable.
 - À mettre à jour chaque année : `js/impots.js` (cases, abattements), `js/simu.js` (barème IR, IS, PFU).
+
+## Déclarations URSSAF suivies, justificatifs et impression groupée
+
+- **Page URSSAF** : chaque période (mois ou trimestre) a une case « Déclaration faite », avec date, CA déclaré, notes et justificatifs (récépissé, attestation, avis de paiement). Bloc « Attestations et documents URSSAF » (attestation de vigilance avec date d'échéance et alerte) et **historique des années** pour reprendre les anciennes déclarations (bouton « Marquer les périodes passées comme déclarées »).
+- Les déclarations sont stockées avec les documents : sauvegarde, restauration et synchronisation GitHub les incluent.
+- **Impression** : option « Regrouper » (cochée par défaut) → récapitulatif + livre des recettes + livre des dépenses à la suite sur la même feuille A4 paysage (une seule page pour un mois ; en année complète, la page ne change que si le contenu déborde).

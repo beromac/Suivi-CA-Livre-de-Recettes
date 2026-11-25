@@ -210,3 +210,19 @@ test('depensesParCategorie : hors URSSAF, virements perso et frais km, triées, 
   assert(Math.abs(l.reduce((s, x) => s + x.part, 0) - 1) < 1e-9);
   assert.equal(l[0].label, 'Assurance');
 });
+
+import { declId, declarationDe, avancementDeclarations, estDeclaration } from '../js/calc.js';
+test('déclarations URSSAF : id stable, avancement et périodes en retard', () => {
+  const data = { missions: [], depenses: [], settings: { periodicite: 'mensuelle' }, documents: [
+    { id: declId(2025, 1, 1), kind: 'declaration', fait: true, start: 1, end: 1, annee: 2025 },
+    { id: declId(2025, 2, 2), kind: 'declaration', fait: false, start: 2, end: 2, annee: 2025 },
+    { id: 'x', categorie: 'urssaf' }] };
+  assert.equal(declId(2025, 1, 3), 'urssaf-decl-2025-1-3');
+  assert.equal(estDeclaration(data.documents[0]), true);
+  assert.equal(estDeclaration(data.documents[2]), false);
+  const a = avancementDeclarations(data, 2025, 'mensuelle', '2025-04-10');
+  assert.equal(a.total, 12); assert.equal(a.faites, 1);
+  assert.deepEqual(a.aFaire.map((p) => p.start), [2, 3]); // mars terminé ; avril en cours non compté
+  assert.equal(avancementDeclarations(data, 2024, 'mensuelle', '2025-04-10').aFaire.length, 12);
+  assert.ok(declarationDe(data, 2025, { start: 1, end: 1 }).fait);
+});

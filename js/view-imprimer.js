@@ -27,6 +27,7 @@ export function render() {
         <label class="check"><input type="checkbox" name="recap" checked> Récapitulatif (recettes, dépenses, URSSAF, trésorerie)</label>
         <label class="check"><input type="checkbox" name="livreRec" checked> Livre chronologique des recettes (classé par date d'encaissement)</label>
         <label class="check"><input type="checkbox" name="livreDep" checked> Livre chronologique des dépenses</label>
+        <label class="check"><input type="checkbox" name="groupe" checked> Regrouper récapitulatif + livres des recettes et dépenses sur la même feuille A4 (à la suite, sans saut de page)</label>
         <label class="check"><input type="checkbox" name="fiscal"> Aide à la déclaration d'impôts (cases à remplir) — année complète</label>
         <label class="check"><input type="checkbox" name="kmFisc" checked> Frais kilométriques (suivis à part, pour la déclaration fiscale)</label>
       </fieldset>
@@ -44,8 +45,8 @@ export function render() {
       root.querySelector('#pf').addEventListener('submit', (e) => {
         e.preventDefault();
         const fd = new FormData(e.target);
-        const opts = Object.fromEntries(['recap', 'livreRec', 'livreDep', 'kmFisc', 'fiscal', 'jFac', 'jDevis', 'jDep', 'jRel'].map((k) => [k, fd.has(k)]));
-        if (!Object.values(opts).some(Boolean)) { toast('Cochez au moins un document', 'err'); return; }
+        const opts = Object.fromEntries(['recap', 'livreRec', 'livreDep', 'groupe', 'kmFisc', 'fiscal', 'jFac', 'jDevis', 'jDep', 'jRel'].map((k) => [k, fd.has(k)]));
+        if (!['recap', 'livreRec', 'livreDep', 'kmFisc', 'fiscal', 'jFac', 'jDevis', 'jDep', 'jRel'].some((k) => opts[k])) { toast('Cochez au moins un document', 'err'); return; }
         openPrint({ year, month: Number(fd.get('month')), opts });
       });
     },
@@ -55,7 +56,9 @@ export function render() {
 /* ===================== Construction des feuilles ===================== */
 const periodLabel = (year, month) => (month ? `${MOIS[month - 1]} ${year}` : `Année ${year}`);
 
+let compact = false; // en-tête réduit quand plusieurs documents partagent la même feuille
 function docHead(title, year, month) {
+  if (compact) return `<h2 class="combo-title">${esc(title)} <span class="muted">— ${esc(periodLabel(year, month))}</span></h2>`;
   const s = state.data.settings;
   return `<div class="doc-head"><div><h1>${esc(title)}</h1><div class="muted">${esc(periodLabel(year, month))}</div></div>
     <div class="muted right">${esc(s.nom || '')}${s.activite ? `<br>${esc(s.activite)}` : ''}${s.siret ? `<br>SIRET ${esc(s.siret)}` : ''}${s.adresse ? `<br>${esc(s.adresse)}` : ''}<br>Édité le ${fmtDate(today())}</div></div>`;
@@ -255,9 +258,20 @@ export async function openPrint({ year, month, opts }) {
 
   try {
     status.textContent = 'Préparation…';
-    if (opts.recap) { const s = recapSheet(year, month); add(s.html, s.land); }
-    if (opts.livreRec) { const s = recettesSheet(year, month); add(s.html, s.land); }
-    if (opts.livreDep) { const s = depensesSheet(year, month); add(s.html, s.land); }
+    const bloc = [];
+    if (opts.recap) bloc.push(recapSheet);
+    if (opts.livreRec) bloc.push(recettesSheet);
+    if (opts.livreDep) bloc.push(depensesSheet);
+    if (opts.groupe && bloc.length > 1) {
+      // Une seule feuille A4 (paysage, tableaux larges) : le contenu s'enchaîne, la page ne change que s'il déborde.
+      compact = false;
+      let html = '';
+      bloc.forEach((fn, i) => { compact = i > 0; html += `<div class="combo-part">${fn(year, month).html}</div>`; });
+      compact = false;
+      add(html, true).classList.add('combo');
+    } else {
+      for (const fn of bloc) { const s = fn(year, month); add(s.html, s.land); }
+    }
     if (opts.fiscal && !month) add(`${docHead('Aide à la déclaration de revenus', year, 0)}${declarationHtml(state.data, year, { print: true })}`, false);
     if (opts.kmFisc && fraisKm(state.data, year, month || null).length) { const s = kmSheet(year, month); add(s.html, s.land); }
 
