@@ -1,4 +1,4 @@
-import { MAIL_DEFAUT, FOURNISSEURS } from './mail.js';
+import { MAIL_DEFAUT, FOURNISSEURS, objetModele, messageModele } from './mail.js';
 import { state, hooks, saveSettings, load, recalcKm } from './state.js';
 import { rateFor } from './calc.js';
 import { FORMES, tauxFor, seuilTvaFor, plafondCaFor } from './taux.js';
@@ -53,8 +53,8 @@ export function render() {
       <h3>Envoi des factures par e-mail</h3>
       ${field('Adresse de ma boîte mail dédiée', `<input name="mailExpediteur" type="email" value="${esc(s.mailExpediteur || '')}" autocomplete="off">`, 'Avec Gmail, sert à ouvrir le message depuis le bon compte.')}
       ${field('Messagerie utilisée', `<select name="mailFournisseur">${options(FOURNISSEURS, s.mailFournisseur || 'mailto')}</select>`)}
-      ${field('Objet du message', `<input name="mailObjet" value="${esc(s.mailObjet || MAIL_DEFAUT.mailObjet)}">`, 'Variables : {numero} {date} {montant} {client} {nom} {mission}')}
-      ${field('Message type', `<textarea name="mailMessage" rows="6">${esc(s.mailMessage || MAIL_DEFAUT.mailMessage)}</textarea>`)}
+      ${field('Objet du message', `<input name="mailObjet" value="${esc(objetModele(s))}">`, 'Variables : {numero} {date} {montant} {client} {nom} {client} {mois} {annee} {ref}')}
+      ${field('Message type', `<textarea name="mailMessage" rows="6">${esc(messageModele(s))}</textarea>`)}
       <div class="form-actions"><button class="btn primary">Enregistrer</button></div>
     </form>
 

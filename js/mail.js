@@ -1,15 +1,15 @@
 // Envoi d'une facture par e-mail : message prérempli (modèle des Réglages) + ouverture de la messagerie choisie.
 // Limite technique : un lien de messagerie ne peut pas joindre un fichier ; le PDF est donc partagé (mobile) ou téléchargé (ordinateur) à joindre.
 import { state, hooks, saveMission } from './state.js';
-import { factureAmounts, isAssujetti } from './calc.js';
+import { factureAmounts, isAssujetti, MOIS } from './calc.js';
 import { esc, eur, fmtDate, today, downloadBlob, safeName } from './util.js';
 import { openModal, toast, field, options } from './ui.js';
 import { getFile } from './files.js';
 
 export const MAIL_DEFAUT = {
   mailExpediteur: '', mailFournisseur: 'mailto',
-  mailObjet: 'Facture {numero} – {nom}',
-  mailMessage: "Bonjour,\n\nVeuillez trouver ci-joint la facture {numero} du {date}, d'un montant de {montant}{mission}.\n\nCordialement,\n{nom}",
+  mailObjet: 'Facture {numero} Prestation de service mois de {mois} - {client}',
+  mailMessage: "Bonjour,\n\nVeuillez trouver ci-joint la facture {numero} du {date}, d'un montant de {montant} (prestation de service du mois de {mois}).\n\nCordialement,\n{nom}",
 };
 export const FOURNISSEURS = [['mailto', "Application de messagerie de l'appareil"], ['gmail', 'Gmail (navigateur)'], ['outlook', 'Outlook / Microsoft 365 (navigateur)']];
 
@@ -23,7 +23,10 @@ export function variables(settings, m, f) {
   return {
     numero: f.numero, date: fmtDate(f.date), client: m.client || '', nom: settings.nom || '',
     montant: `${eur(tva ? a.ttc : a.ht)}${tva ? ' TTC' : ''}`,
-    mission: m.ref ? ` (${m.ref})` : '',
+    mission: m.client || '',                   // « nom de la mission » = nom du client (ex. OPTIQUE PYRENEES PAU)
+    ref: m.ref || '',
+    mois: MOIS[Number(String(f.date).slice(5, 7)) - 1]?.toLowerCase() || '', // mois de la facture
+    annee: String(f.date).slice(0, 4),
   };
 }
 
@@ -35,14 +38,31 @@ export function lienMail({ fournisseur, expediteur, to, objet, message }) {
   return `mailto:${to}?subject=${q(objet)}&body=${q(message)}`;
 }
 
+// Anciens modèles par défaut (enregistrés avant la nouvelle présentation) : remplacés par les nouveaux.
+const ANCIENS_OBJETS = ['Facture {numero} – {nom}', 'Facture {numero} Prestation de service mois de {mois} - {mission}'];
+export const objetModele = (s) => (!s.mailObjet || ANCIENS_OBJETS.includes(s.mailObjet) ? MAIL_DEFAUT.mailObjet : s.mailObjet);
+const ANCIEN_MESSAGE_DEBUT = "d'un montant de {montant}";
+const ANCIEN_MESSAGE_FIN = '{mois}, {mission}).';
+export const messageModele = (s) => (!s.mailMessage || (s.mailMessage.includes(ANCIEN_MESSAGE_DEBUT) && (s.mailMessage.includes('{montant}{mission}') || s.mailMessage.includes(ANCIEN_MESSAGE_FIN))) ? MAIL_DEFAUT.mailMessage : s.mailMessage);
+
+/** E-mail du destinataire : celui de la mission, à défaut celui d'une autre mission du même client. */
+export function emailMission(data, m) {
+  if (m.email) return m.email;
+  const nom = String(m.client || '').trim().toLowerCase();
+  const autre = (data.missions || []).find((x) => x.email && String(x.client || '').trim().toLowerCase() === nom);
+  return autre ? autre.email : '';
+}
+
 export function openEnvoiFacture(m, f) {
   const s = { ...MAIL_DEFAUT, ...state.data.settings };
+  s.mailObjet = objetModele(s); s.mailMessage = messageModele(s);
+  const destinataire = emailMission(state.data, m);
   const v = variables(s, m, f);
   const modal = openModal({
     title: `Envoyer la facture ${f.numero}`,
     wide: true,
     body: `<form class="form" onsubmit="return false">
-      ${field('Destinataire (e-mail du client) *', `<input name="to" type="email" value="${esc(m.email || '')}" placeholder="client@exemple.fr" autocomplete="off">`, m.email ? 'Repris de la fiche mission.' : "Enregistré sur la mission pour la prochaine fois.")}
+      ${field('Destinataire (e-mail du client) *', `<input name="to" type="email" value="${esc(destinataire)}" placeholder="client@exemple.fr" autocomplete="off">`, destinataire ? 'Rempli automatiquement depuis la fiche mission.' : "Pas d'e-mail sur la mission : saisissez-le ici, il sera enregistré sur la mission (ou dans Modifier la mission).")}
       ${field('Objet', `<input name="objet" value="${esc(remplir(s.mailObjet, v))}">`)}
       ${field('Message', `<textarea name="message" rows="8">${esc(remplir(s.mailMessage, v))}</textarea>`)}
       ${field('Messagerie', `<select name="fournisseur">${options(FOURNISSEURS, s.mailFournisseur)}</select>`, s.mailExpediteur ? `Boîte d'envoi : ${esc(s.mailExpediteur)}${s.mailFournisseur === 'gmail' ? '' : ' (avec une messagerie appareil, le compte utilisé est celui de l\'application)'}` : 'Indiquez votre boîte dédiée dans les Réglages pour choisir le bon compte Gmail.')}

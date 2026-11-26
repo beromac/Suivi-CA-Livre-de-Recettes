@@ -24,8 +24,8 @@ export function defaultSettings() {
   return {
     nom: '', siret: '', adresse: '', activite: '',
     mailExpediteur: '', mailFournisseur: 'mailto', // boîte d'envoi des factures et messagerie utilisée
-    mailObjet: 'Facture {numero} – {nom}',
-    mailMessage: "Bonjour,\n\nVeuillez trouver ci-joint la facture {numero} du {date}, d'un montant de {montant}{mission}.\n\nCordialement,\n{nom}",
+    mailObjet: 'Facture {numero} Prestation de service mois de {mois} - {client}',
+    mailMessage: "Bonjour,\n\nVeuillez trouver ci-joint la facture {numero} du {date}, d'un montant de {montant} (prestation de service du mois de {mois}).\n\nCordialement,\n{nom}",
     beneficiairePerso: '',   // bénéficiaire pré-rempli pour les virements personnels
     formeActivite: '',       // forme d'activité micro-entrepreneur : taux officiels appliqués automatiquement chaque année ('' = taux manuel)
     versementLiberatoire: false, // option du versement libératoire de l'impôt sur le revenu (ajouté au taux)
