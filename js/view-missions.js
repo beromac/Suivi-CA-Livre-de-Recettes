@@ -1,5 +1,5 @@
 import { state, hooks, missionById, saveMission, deleteMission, missionFileIds } from './state.js';
-import { MODES, missionStats, factureAmounts, nextFactureNumber, isAssujetti } from './calc.js';
+import { MODES, round2, missionStats, factureAmounts, nextFactureNumber, isAssujetti } from './calc.js';
 import { esc, eur, fmtDate, today, uid } from './util.js';
 import { openModal, confirmBox, toast, field, options, FilePicker, viewFile } from './ui.js';
 import { deleteFiles } from './files.js';
@@ -68,10 +68,15 @@ export function renderDetail(params) {
   const s = missionStats(m);
   const tvaOn = isAssujetti(state.data.settings);
 
-  const devisRows = (m.devis || []).map((d) => `<tr>
-      <td>${esc(d.numero || '—')}</td><td>${fmtDate(d.dateSignature)}</td><td class="num">${eur(d.montantHT)}</td>
+  const dejaFacture = (d) => round2((m.factures || []).filter((f) => f.devisId === d.id).reduce((t, f) => t + (Number(f.montantHT) || 0), 0));
+  const devisRows = (m.devis || []).map((d) => {
+    const df = dejaFacture(d);
+    const etatFac = df <= 0 ? '' : df + 0.005 >= d.montantHT ? '<div><span class="badge ok">Facturé</span></div>' : `<div><span class="badge warn">Facturé ${eur(df)}</span></div>`;
+    return `<tr>
+      <td>${esc(d.numero || '—')}</td><td>${fmtDate(d.dateSignature)}</td><td class="num">${eur(d.montantHT)}${etatFac}</td>
       <td>${d.fileId ? `<button class="link" data-view="${d.fileId}">📄 Voir</button>` : '<span class="badge warn">Pas de fichier</span>'}</td>
-      <td class="right"><button class="btn small" data-edit-devis="${d.id}">Modifier</button></td></tr>`).join('');
+      <td class="right">${df + 0.005 >= d.montantHT ? '' : `<button class="btn small primary" data-devis-fac="${d.id}">→ Facturer</button> `}<button class="btn small" data-edit-devis="${d.id}">Modifier</button></td></tr>`;
+  }).join('');
 
   const facRows = (m.factures || []).map((f) => {
     const a = factureAmounts(f, tvaOn);
@@ -79,7 +84,7 @@ export function renderDetail(params) {
       ? `<span class="badge ok">Encaissée le ${fmtDate(f.dateEncaissement)}</span>${f.mode ? `<div class="muted">${esc(f.mode)}</div>` : ''}`
       : `<span class="badge warn">En attente</span> <button class="btn small primary" data-enc="${f.id}">Encaisser</button>`;
     return `<tr>
-      <td>${esc(f.numero)}</td><td>${fmtDate(f.date)}</td><td class="num">${eur(a.ht)}</td>${tvaOn ? `<td class="num">${eur(a.ttc)}</td>` : ''}
+      <td>${esc(f.numero)}${f.devisId ? `<div class="muted">devis ${esc(((m.devis || []).find((d) => d.id === f.devisId) || {}).numero || '')}</div>` : ''}</td><td>${fmtDate(f.date)}</td><td class="num">${eur(a.ht)}</td>${tvaOn ? `<td class="num">${eur(a.ttc)}</td>` : ''}
       <td>${etat}</td>
       <td>${f.fileId ? `<button class="link" data-view="${f.fileId}">📄 Voir</button>` : '<span class="badge warn">Pas de fichier</span>'}</td>
       <td class="right"><button class="btn small" data-edit-fac="${f.id}">Modifier</button></td></tr>`;
@@ -113,6 +118,7 @@ export function renderDetail(params) {
       });
       root.querySelector('[data-add-devis]').addEventListener('click', () => openDevisForm(m));
       root.querySelector('[data-add-fac]').addEventListener('click', () => openFactureForm(m));
+      root.querySelectorAll('[data-devis-fac]').forEach((b) => b.addEventListener('click', () => openFactureForm(m, null, m.devis.find((d) => d.id === b.dataset.devisFac))));
       root.querySelectorAll('[data-edit-devis]').forEach((b) => b.addEventListener('click', () => openDevisForm(m, m.devis.find((d) => d.id === b.dataset.editDevis))));
       root.querySelectorAll('[data-edit-fac]').forEach((b) => b.addEventListener('click', () => openFactureForm(m, m.factures.find((f) => f.id === b.dataset.editFac))));
       root.querySelectorAll('[data-enc]').forEach((b) => b.addEventListener('click', () => openEncaisser(m.id, b.dataset.enc)));
@@ -179,16 +185,18 @@ function openDevisForm(m, d = null) {
   });
 }
 
-function openFactureForm(m, f = null) {
+function openFactureForm(m, f = null, devis = null) {
   const s = missionStats(m);
+  const reste = devis ? round2(devis.montantHT - (m.factures || []).filter((x) => x.devisId === devis.id).reduce((t, x) => t + (Number(x.montantHT) || 0), 0)) : 0;
   const cur = f || {
     numero: nextFactureNumber(state.data, state.year), date: today(),
-    montantHT: s.resteAFacturer > 0 ? s.resteAFacturer : '', tvaTaux: isAssujetti(state.data.settings) ? (state.data.settings.tvaTaux || 20) : 0,
+    montantHT: devis ? (reste > 0 ? reste : '') : s.resteAFacturer > 0 ? s.resteAFacturer : '', tvaTaux: isAssujetti(state.data.settings) ? (state.data.settings.tvaTaux || 20) : 0,
     dateEncaissement: '', mode: '', fileId: null,
   };
   const modal = openModal({
-    title: f ? 'Modifier la facture' : 'Ajouter une facture',
+    title: f ? 'Modifier la facture' : devis ? `Facturer le devis ${devis.numero || ''}`.trim() : 'Ajouter une facture',
     body: `<form class="form">
+      ${devis ? `<div class="notice">Facture créée à partir du devis ${esc(devis.numero || '')} du ${fmtDate(devis.dateSignature)} (${eur(devis.montantHT)} HT). Pour une facture d'acompte ou partielle, modifiez le montant : le reste pourra être facturé ensuite.</div>` : ''}
       ${field('Numéro de facture *', `<input name="numero" required value="${esc(cur.numero)}">`)}
       ${field('Date de la facture', `<input name="date" type="date" required value="${esc(cur.date)}">`)}
       ${field('Montant HT (€) *', `<input name="montantHT" inputmode="decimal" required value="${esc(cur.montantHT)}">`)}
@@ -216,6 +224,7 @@ function openFactureForm(m, f = null) {
     const rec = {
       id: f ? f.id : uid(), numero: fd.numero, date: fd.date, montantHT: num(fd.montantHT), tvaTaux: isAssujetti(state.data.settings) ? num(fd.tvaTaux) : 0,
       dateEncaissement: fd.dateEncaissement || '', mode: fd.mode, fileId: ids[0] || null,
+      ...((f && f.devisId) || devis ? { devisId: f ? f.devisId : devis.id } : {}),
     };
     m.factures = f ? m.factures.map((x) => (x.id === f.id ? rec : x)) : [...(m.factures || []), rec];
     await saveMission(m); await fp.cleanup(); modal.close(); toast('Facture enregistrée'); hooks.render();

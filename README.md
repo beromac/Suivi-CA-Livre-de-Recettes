@@ -97,3 +97,7 @@ Si vous modifiez des fichiers, changez le numéro de version `CACHE` dans `sw.js
 - **Page URSSAF** : chaque période (mois ou trimestre) a une case « Déclaration faite », avec date, CA déclaré, notes et justificatifs (récépissé, attestation, avis de paiement). Bloc « Attestations et documents URSSAF » (attestation de vigilance avec date d'échéance et alerte) et **historique des années** pour reprendre les anciennes déclarations (bouton « Marquer les périodes passées comme déclarées »).
 - Les déclarations sont stockées avec les documents : sauvegarde, restauration et synchronisation GitHub les incluent.
 - **Impression** : option « Regrouper » (cochée par défaut) → récapitulatif + livre des recettes + livre des dépenses à la suite sur la même feuille A4 paysage (une seule page pour un mois ; en année complète, la page ne change que si le contenu déborde).
+
+## Devis → facture
+
+Sur la fiche mission, le bouton **→ Facturer** (à côté de chaque devis) ouvre une facture préremplie (prochain numéro, montant du devis ou reste à facturer, TVA). Pour un acompte ou une facture partielle, modifiez le montant : le devis affiche « Facturé x € » et le bouton reste disponible jusqu'à facturation complète. La facture garde le lien avec le devis.
