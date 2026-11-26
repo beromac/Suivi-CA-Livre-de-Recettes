@@ -1,10 +1,11 @@
+import { MAIL_DEFAUT, FOURNISSEURS } from './mail.js';
 import { state, hooks, saveSettings, load, recalcKm } from './state.js';
 import { rateFor } from './calc.js';
 import { FORMES, tauxFor, seuilTvaFor, plafondCaFor } from './taux.js';
 import { baremeFor, CV_LABELS } from './bareme.js';
 import * as db from './db.js';
 import { esc, fmtDate } from './util.js';
-import { toast, confirmBox, field } from './ui.js';
+import { toast, confirmBox, field, options } from './ui.js';
 import { exportBackup, importBackup, exportCSV } from './backup.js';
 import { getConfig, setConfig, getStatus, syncNow, client, isConfigured, startAuto } from './sync.js';
 
@@ -49,6 +50,11 @@ export function render() {
       ${field('Adresse', `<input name="adresse" value="${esc(s.adresse)}">`)}
       ${field('Activité', `<input name="activite" value="${esc(s.activite)}">`)}
       ${field('Bénéficiaire des virements personnels', `<input name="beneficiairePerso" value="${esc(s.beneficiairePerso || '')}" autocomplete="off">`, 'Nom pré-rempli dans le champ « bénéficiaire » quand vous saisissez une dépense de catégorie « virement personnel ».')}
+      <h3>Envoi des factures par e-mail</h3>
+      ${field('Adresse de ma boîte mail dédiée', `<input name="mailExpediteur" type="email" value="${esc(s.mailExpediteur || '')}" autocomplete="off">`, 'Avec Gmail, sert à ouvrir le message depuis le bon compte.')}
+      ${field('Messagerie utilisée', `<select name="mailFournisseur">${options(FOURNISSEURS, s.mailFournisseur || 'mailto')}</select>`)}
+      ${field('Objet du message', `<input name="mailObjet" value="${esc(s.mailObjet || MAIL_DEFAUT.mailObjet)}">`, 'Variables : {numero} {date} {montant} {client} {nom} {mission}')}
+      ${field('Message type', `<textarea name="mailMessage" rows="6">${esc(s.mailMessage || MAIL_DEFAUT.mailMessage)}</textarea>`)}
       <div class="form-actions"><button class="btn primary">Enregistrer</button></div>
     </form>
 

@@ -3,6 +3,7 @@ import { MODES, round2, missionStats, factureAmounts, nextFactureNumber, isAssuj
 import { esc, eur, fmtDate, today, uid } from './util.js';
 import { openModal, confirmBox, toast, field, options, FilePicker, viewFile } from './ui.js';
 import { deleteFiles } from './files.js';
+import { openEnvoiFacture } from './mail.js';
 
 const num = (v) => (v === '' || v == null ? 0 : Number(String(v).replace(',', '.')));
 
@@ -87,7 +88,7 @@ export function renderDetail(params) {
       <td>${esc(f.numero)}${f.devisId ? `<div class="muted">devis ${esc(((m.devis || []).find((d) => d.id === f.devisId) || {}).numero || '')}</div>` : ''}</td><td>${fmtDate(f.date)}</td><td class="num">${eur(a.ht)}</td>${tvaOn ? `<td class="num">${eur(a.ttc)}</td>` : ''}
       <td>${etat}</td>
       <td>${f.fileId ? `<button class="link" data-view="${f.fileId}">📄 Voir</button>` : '<span class="badge warn">Pas de fichier</span>'}</td>
-      <td class="right"><button class="btn small" data-edit-fac="${f.id}">Modifier</button></td></tr>`;
+      <td class="right"><button class="btn small" data-mail-fac="${f.id}">✉ Envoyer</button>${f.envoyeLe ? `<div class="muted">envoyée le ${fmtDate(f.envoyeLe)}</div>` : ''} <button class="btn small" data-edit-fac="${f.id}">Modifier</button></td></tr>`;
   }).join('');
 
   const html = `
@@ -120,6 +121,7 @@ export function renderDetail(params) {
       root.querySelector('[data-add-fac]').addEventListener('click', () => openFactureForm(m));
       root.querySelectorAll('[data-devis-fac]').forEach((b) => b.addEventListener('click', () => openFactureForm(m, null, m.devis.find((d) => d.id === b.dataset.devisFac))));
       root.querySelectorAll('[data-edit-devis]').forEach((b) => b.addEventListener('click', () => openDevisForm(m, m.devis.find((d) => d.id === b.dataset.editDevis))));
+      root.querySelectorAll('[data-mail-fac]').forEach((b) => b.addEventListener('click', () => openEnvoiFacture(m, m.factures.find((f) => f.id === b.dataset.mailFac))));
       root.querySelectorAll('[data-edit-fac]').forEach((b) => b.addEventListener('click', () => openFactureForm(m, m.factures.find((f) => f.id === b.dataset.editFac))));
       root.querySelectorAll('[data-enc]').forEach((b) => b.addEventListener('click', () => openEncaisser(m.id, b.dataset.enc)));
     },
@@ -137,6 +139,7 @@ export function openMissionForm(m = null) {
       ${field('Référence / nom de la mission', `<input name="ref" value="${esc(cur.ref)}">`)}
       ${field('Nature de la prestation', `<input name="nature" value="${esc(cur.nature)}">`)}
       ${field('Adresse du client', `<input name="adresse" value="${esc(cur.adresse)}">`)}
+      ${field('E-mail du client (pour envoyer les factures)', `<input name="email" type="email" value="${esc(cur.email || '')}" autocomplete="off">`)}
       ${field('SIRET du client', `<input name="siret" inputmode="numeric" value="${esc(cur.siret)}">`)}
       ${field('Kilomètres aller-retour jusqu\'à ce client / magasin', `<input name="kmAR" inputmode="decimal" value="${esc(cur.kmAR || '')}">`, 'Sert à calculer automatiquement les frais kilométriques : nombre de jours dépannés × ce nombre de km.')}
       ${field('Année de la mission', `<input name="annee" type="number" min="2000" max="2100" required value="${esc(cur.annee)}">`)}

@@ -101,3 +101,7 @@ Si vous modifiez des fichiers, changez le numéro de version `CACHE` dans `sw.js
 ## Devis → facture
 
 Sur la fiche mission, le bouton **→ Facturer** (à côté de chaque devis) ouvre une facture préremplie (prochain numéro, montant du devis ou reste à facturer, TVA). Pour un acompte ou une facture partielle, modifiez le montant : le devis affiche « Facturé x € » et le bouton reste disponible jusqu'à facturation complète. La facture garde le lien avec le devis.
+
+## Envoi des factures par e-mail
+
+Bouton **✉ Envoyer** sur chaque facture : message prérempli (modèle dans Réglages → « Envoi des factures par e-mail »), adresse du client reprise de la fiche mission, messagerie au choix (appareil, Gmail avec votre boîte dédiée, Outlook). Un lien de messagerie ne peut pas joindre de fichier : le bouton « PDF » ouvre le partage du téléphone (le PDF part avec le message) ou télécharge le PDF à joindre sur ordinateur. La facture est marquée « envoyée le … ».
