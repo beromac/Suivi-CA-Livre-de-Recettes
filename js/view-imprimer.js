@@ -31,7 +31,7 @@ export function render() {
         <label class="check"><input type="checkbox" name="groupe" checked> Regrouper récapitulatif + livres des recettes et dépenses sur la même feuille A4 (à la suite, sans saut de page)</label>
         <label class="check"><input type="checkbox" name="planning" checked> Planning du mois en petit en haut de la feuille <span class="muted">(si un planning est enregistré dans Recettes pour ce mois)</span></label>
         <div class="inline-opts"><label>Position <select name="planningPos"><option value="right">à droite</option><option value="left">à gauche</option></select></label>
-          <label>Taille <select name="planningTaille"><option value="4">petit (4 cm)</option><option value="5.5" selected>moyen (5,5 cm)</option><option value="7.5">grand (7,5 cm)</option></select></label></div>
+          <label>Taille <select name="planningTaille"><option value="7.5">petit (7,5 cm)</option><option value="10" selected>moyen (10 cm)</option><option value="13">grand (13 cm)</option><option value="16">très grand (16 cm)</option></select></label></div>
         <label class="check"><input type="checkbox" name="fiscal"> Aide à la déclaration d'impôts (cases à remplir) — année complète</label>
         <label class="check"><input type="checkbox" name="kmFisc" checked> Frais kilométriques (suivis à part, pour la déclaration fiscale)</label>
       </fieldset>
@@ -50,7 +50,7 @@ export function render() {
         e.preventDefault();
         const fd = new FormData(e.target);
         const opts = Object.fromEntries(['recap', 'livreRec', 'livreDep', 'groupe', 'planning', 'kmFisc', 'fiscal', 'jFac', 'jDevis', 'jDep', 'jRel'].map((k) => [k, fd.has(k)]));
-        opts.planningPos = fd.get('planningPos'); opts.planningTaille = Number(fd.get('planningTaille')) || 5.5;
+        opts.planningPos = fd.get('planningPos'); opts.planningTaille = Number(fd.get('planningTaille')) || 10;
         if (!['recap', 'livreRec', 'livreDep', 'kmFisc', 'fiscal', 'jFac', 'jDevis', 'jDep', 'jRel'].some((k) => opts[k])) { toast('Cochez au moins un document', 'err'); return; }
         openPrint({ year, month: Number(fd.get('month')), opts });
       });
@@ -286,10 +286,10 @@ export async function openPrint({ year, month, opts }) {
       const f = pl && await getFile(pl.fileIds[0]);
       if (f) {
         let src;
-        if (f.type === 'application/pdf') { try { src = (await pdfToImages(f.blob, 1.8))[0]; } catch { src = null; } }
+        if (f.type === 'application/pdf') { try { src = (await pdfToImages(f.blob, 2.8))[0]; } catch { src = null; } }
         else src = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => ok(null); r.readAsDataURL(f.blob); });
         if (src) src = await rognerBlanc(src);
-        if (src) vignette = `<div class="planning-mini ${opts.planningPos === 'left' ? 'left' : 'right'}" style="width:${opts.planningTaille || 5.5}cm"><img src="${src}" alt="Planning ${MOIS[month - 1]} ${year}"></div>`;
+        if (src) vignette = `<div class="planning-mini ${opts.planningPos === 'left' ? 'left' : 'right'}" style="width:${opts.planningTaille || 10}cm"><img src="${src}" alt="Planning ${MOIS[month - 1]} ${year}"></div>`;
       }
     }
     const bloc = [];

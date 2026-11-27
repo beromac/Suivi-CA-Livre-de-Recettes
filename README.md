@@ -105,3 +105,7 @@ Sur la fiche mission, le bouton **→ Facturer** (à côté de chaque devis) ouv
 ## Envoi des factures par e-mail
 
 Bouton **✉ Envoyer** sur chaque facture : message prérempli (modèle dans Réglages → « Envoi des factures par e-mail »), adresse du client reprise de la fiche mission, messagerie au choix (appareil, Gmail avec votre boîte dédiée, Outlook). Un lien de messagerie ne peut pas joindre de fichier : le bouton « PDF » ouvre le partage du téléphone (le PDF part avec le message) ou télécharge le PDF à joindre sur ordinateur. La facture est marquée « envoyée le … ».
+
+## Planning du mois
+
+Page **Recettes** d'un mois : carte « Planning » pour enregistrer le planning du mois (PDF ou photo ; remplacer / retirer / voir). Un planning par mois, sauvegardé et synchronisé avec les documents. Page **Imprimer** (mois choisi) : option « Planning du mois en petit en haut de la feuille » (à droite ou à gauche, taille 7,5 à 16 cm) ; le blanc en bas du PDF est rogné automatiquement.

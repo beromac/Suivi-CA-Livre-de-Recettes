@@ -267,3 +267,7 @@ details.detail { margin: .6rem 0 1rem; }
 .planning-card { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .6rem 0; }
 .planning-card .muted { flex-basis: 100%; }
 .inline-opts { display: flex; flex-wrap: wrap; gap: .8rem 1.2rem; margin: .2rem 0 .6rem 1.7rem; }
+
+/* le tableau récapitulatif se place à côté du planning plutôt qu'en dessous */
+.sheet .planning-mini + .doc-head + .table-wrap { overflow: hidden; }
+.sheet .planning-mini + .doc-head { overflow: hidden; }
