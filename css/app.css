@@ -258,3 +258,12 @@ details.detail { margin: .6rem 0 1rem; }
 .decl-head { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin-top: .6rem; }
 .decl-head label.check { font-weight: 600; }
 .hist td, .hist th { white-space: nowrap; }
+
+/* Planning en miniature sur la feuille de récapitulatif */
+.planning-mini { margin: 0 0 2mm; break-inside: avoid; }
+.planning-mini.right { float: right; margin-left: 4mm; }
+.planning-mini.left { float: left; margin-right: 4mm; }
+.planning-mini img { width: 100%; display: block; border: .3mm solid #999; }
+.planning-card { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .6rem 0; }
+.planning-card .muted { flex-basis: 100%; }
+.inline-opts { display: flex; flex-wrap: wrap; gap: .8rem 1.2rem; margin: .2rem 0 .6rem 1.7rem; }

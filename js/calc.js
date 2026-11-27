@@ -392,6 +392,11 @@ export function depensesParCategorie(data, year) {
 export const declId = (year, start, end) => `urssaf-decl-${year}-${start}-${end}`;
 export const estDeclaration = (d) => d && d.kind === 'declaration';
 
+/* ---------- Planning du mois (PDF ou photo), stocké avec les documents ---------- */
+export const planningId = (year, month) => `planning-${year}-${pad2(month)}`;
+export const estPlanning = (d) => d && d.kind === 'planning';
+export const planningDe = (data, year, month) => (data.documents || []).find((d) => d.id === planningId(year, month) && (d.fileIds || []).length) || null;
+
 /** Déclaration enregistrée pour une période (ou null). */
 export const declarationDe = (data, year, p) => (data.documents || []).find((d) => d.id === declId(year, p.start, p.end)) || null;
 

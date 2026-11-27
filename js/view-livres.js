@@ -1,5 +1,6 @@
-import { state, hooks, saveDepense, deleteDepense } from './state.js';
-import { MOIS, CATEGORIES, MODES, recettes, depenses, sumRecettes, summarize, expenseAmounts, rateFor, round2, HORS_DEPENSES, isAssujetti } from './calc.js';
+import { state, hooks, saveDepense, deleteDepense, saveDocument } from './state.js';
+import { saveFile, deleteFiles } from './files.js';
+import { MOIS, CATEGORIES, MODES, recettes, depenses, sumRecettes, summarize, expenseAmounts, rateFor, round2, HORS_DEPENSES, isAssujetti, planningId, planningDe } from './calc.js';
 import { esc, eur, fmtDate, today, uid, pct } from './util.js';
 import { planKm, baremeFor, CV_LABELS, clampCv } from './bareme.js';
 import { openModal, confirmBox, toast, field, options, FilePicker, viewFile } from './ui.js';
@@ -16,6 +17,35 @@ function monthTabs(base, month) {
 const defaultMonth = (year) => (year === new Date().getFullYear() ? new Date().getMonth() + 1 : 0);
 
 /* ===================== Livre des recettes ===================== */
+function planningCard(year, month) {
+  if (!month) return '';
+  const p = planningDe(state.data, year, month);
+  return `<div class="card planning-card"><strong>🗓 Planning de ${MOIS[month - 1]} ${year}</strong>
+    ${p ? `<span class="badge ok">enregistré</span> <button class="btn small" data-plan-view>Voir</button> <button class="btn small" data-plan-add>Remplacer</button> <button class="btn small danger" data-plan-del>Retirer</button>`
+        : `<span class="muted">Aucun planning.</span> <button class="btn small primary" data-plan-add>＋ Ajouter le planning (PDF ou photo)</button>`}
+    <input type="file" accept="application/pdf,image/*" hidden data-plan-file>
+    <div class="muted">Il s'imprime en petit en haut de la feuille de récapitulatif (page Imprimer).</div></div>`;
+}
+function bindPlanning(root, year, month) {
+  if (!month) return;
+  const inp = root.querySelector('[data-plan-file]');
+  root.querySelector('[data-plan-add]')?.addEventListener('click', () => inp.click());
+  inp?.addEventListener('change', async () => {
+    const file = inp.files[0]; if (!file) return;
+    const cur = planningDe(state.data, year, month);
+    const id = await saveFile(file);
+    await saveDocument({ ...(cur || {}), id: planningId(year, month), kind: 'planning', categorie: 'planning', annee: year, month, titre: `Planning ${MOIS[month - 1]} ${year}`, fileIds: [id] });
+    if (cur) await deleteFiles(cur.fileIds || []);
+    toast('Planning enregistré'); hooks.render();
+  });
+  root.querySelector('[data-plan-view]')?.addEventListener('click', () => viewFile(planningDe(state.data, year, month).fileIds[0]));
+  root.querySelector('[data-plan-del]')?.addEventListener('click', async () => {
+    const cur = planningDe(state.data, year, month);
+    if (!(await confirmBox('Retirer le planning de ce mois ?', { ok: 'Retirer', danger: true }))) return;
+    await saveDocument({ ...cur, fileIds: [] }); await deleteFiles(cur.fileIds || []); hooks.render();
+  });
+}
+
 export function renderRecettes(params) {
   const { year, data } = state;
   const month = params[0] === undefined ? defaultMonth(year) : Number(params[0]);
@@ -32,6 +62,7 @@ export function renderRecettes(params) {
   const html = `
     <h1>Livre chronologique des recettes</h1>
     ${monthTabs('recettes', month)}
+    ${planningCard(year, month)}
     <h2>${title}</h2>
     ${list.length ? `<div class="table-wrap"><table>
       <thead><tr><th>Encaissé le</th><th>N° pièce</th><th>Client</th><th>Adresse</th><th>SIRET</th><th>Nature</th><th class="num">${tvaOn ? 'HT' : 'Montant'}</th>${tvaOn ? '<th class="num">TTC</th><th class="num">TVA</th>' : ''}<th>Mode</th></tr></thead>
@@ -40,7 +71,7 @@ export function renderRecettes(params) {
     </table></div>
     <p class="notice">À déclarer à l'URSSAF pour cette période : <strong>${eur(tot.ht)}</strong> de chiffre d'affaires · cotisations estimées à ${pct(rate)} % : <strong>${eur(round2(tot.ht * rate / 100))}</strong></p>`
       : '<p class="empty">Aucune recette encaissée sur cette période.<br><span class="muted">Une facture apparaît ici dès que sa date d\'encaissement est renseignée (fiche mission → Encaisser).</span></p>'}`;
-  return { html, bind() {} };
+  return { html, bind(root) { bindPlanning(root, year, month); } };
 }
 
 /* ===================== Livre des dépenses ===================== */

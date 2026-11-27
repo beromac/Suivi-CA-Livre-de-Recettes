@@ -1,7 +1,7 @@
 // Documents administratifs : attestations URSSAF, assurance RCP, avis d'imposition, Kbis/INSEE, contrats…
 // Chaque document peut avoir une date d'échéance (ex. fin de validité de l'attestation RCP) : une alerte s'affiche.
 import { state, hooks, saveDocument, deleteDocument } from './state.js';
-import { CATEGORIES_DOC, statutDocument, estDeclaration } from './calc.js';
+import { CATEGORIES_DOC, statutDocument, estDeclaration, estPlanning } from './calc.js';
 import { esc, fmtDate, today, uid } from './util.js';
 import { openModal, confirmBox, toast, field, options, FilePicker, viewFile } from './ui.js';
 
@@ -29,7 +29,7 @@ export function alerteHtml(data) {
 
 export function render() {
   const { data } = state;
-  const docs = (data.documents || []).filter((d) => !estDeclaration(d));
+  const docs = (data.documents || []).filter((d) => !estDeclaration(d) && !estPlanning(d));
   const groups = Object.entries(CATEGORIES_DOC).map(([k, label]) => [k, label, docs.filter((d) => (CATEGORIES_DOC[d.categorie] ? d.categorie : 'autre') === k)
     .sort((a, b) => String(b.dateDocument || '').localeCompare(String(a.dateDocument || '')))]).filter((g) => g[2].length);
 

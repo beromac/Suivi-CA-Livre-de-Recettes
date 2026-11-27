@@ -3,6 +3,7 @@ import { state } from './state.js';
 import { MOIS, CATEGORIES, HORS_DEPENSES, recettes, depenses, fraisKm, totauxKm, sumRecettes, summarize, summarizeYear, expenseAmounts, margeTva, margePlafond, rateFor, round2, suiviMois, isAssujetti, relevesAImprimer } from './calc.js';
 import { esc, eur, fmtDate, today, pct } from './util.js';
 import { getFile, pdfToImages } from './files.js';
+import { planningDe } from './calc.js';
 import { toast } from './ui.js';
 import { tvaHtml } from './tva-view.js';
 import { chartsHtml } from './charts.js';
@@ -28,6 +29,9 @@ export function render() {
         <label class="check"><input type="checkbox" name="livreRec" checked> Livre chronologique des recettes (classé par date d'encaissement)</label>
         <label class="check"><input type="checkbox" name="livreDep" checked> Livre chronologique des dépenses</label>
         <label class="check"><input type="checkbox" name="groupe" checked> Regrouper récapitulatif + livres des recettes et dépenses sur la même feuille A4 (à la suite, sans saut de page)</label>
+        <label class="check"><input type="checkbox" name="planning" checked> Planning du mois en petit en haut de la feuille <span class="muted">(si un planning est enregistré dans Recettes pour ce mois)</span></label>
+        <div class="inline-opts"><label>Position <select name="planningPos"><option value="right">à droite</option><option value="left">à gauche</option></select></label>
+          <label>Taille <select name="planningTaille"><option value="4">petit (4 cm)</option><option value="5.5" selected>moyen (5,5 cm)</option><option value="7.5">grand (7,5 cm)</option></select></label></div>
         <label class="check"><input type="checkbox" name="fiscal"> Aide à la déclaration d'impôts (cases à remplir) — année complète</label>
         <label class="check"><input type="checkbox" name="kmFisc" checked> Frais kilométriques (suivis à part, pour la déclaration fiscale)</label>
       </fieldset>
@@ -45,7 +49,8 @@ export function render() {
       root.querySelector('#pf').addEventListener('submit', (e) => {
         e.preventDefault();
         const fd = new FormData(e.target);
-        const opts = Object.fromEntries(['recap', 'livreRec', 'livreDep', 'groupe', 'kmFisc', 'fiscal', 'jFac', 'jDevis', 'jDep', 'jRel'].map((k) => [k, fd.has(k)]));
+        const opts = Object.fromEntries(['recap', 'livreRec', 'livreDep', 'groupe', 'planning', 'kmFisc', 'fiscal', 'jFac', 'jDevis', 'jDep', 'jRel'].map((k) => [k, fd.has(k)]));
+        opts.planningPos = fd.get('planningPos'); opts.planningTaille = Number(fd.get('planningTaille')) || 5.5;
         if (!['recap', 'livreRec', 'livreDep', 'kmFisc', 'fiscal', 'jFac', 'jDevis', 'jDep', 'jRel'].some((k) => opts[k])) { toast('Cochez au moins un document', 'err'); return; }
         openPrint({ year, month: Number(fd.get('month')), opts });
       });
@@ -208,6 +213,22 @@ function collectPieces(year, month, opts) {
   return pieces;
 }
 
+/** Rogne le blanc en bas d'une image (les plannings PDF laissent souvent la moitié de la page vide) pour une vignette plus compacte. */
+async function rognerBlanc(src) {
+  try {
+    const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = src; });
+    const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+    const g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0);
+    const { data } = g.getImageData(0, 0, c.width, c.height);
+    let last = 0;
+    for (let y = c.height - 1; y >= 0 && !last; y--) for (let x = 0; x < c.width; x += 2) { const i = (y * c.width + x) * 4; if (data[i] < 235 || data[i + 1] < 235 || data[i + 2] < 235) { last = y; break; } }
+    const h = Math.min(c.height, last + Math.round(c.height * 0.01));
+    if (!last || h > c.height * 0.97) return src;
+    const o = document.createElement('canvas'); o.width = c.width; o.height = h; o.getContext('2d').drawImage(c, 0, 0);
+    return o.toDataURL('image/jpeg', 0.9);
+  } catch { return src; }
+}
+
 async function pieceImages(fileId, urls) {
   if (!fileId) return '<p class="miss">⚠ Justificatif manquant (aucun fichier enregistré).</p>';
   const f = await getFile(fileId);
@@ -258,6 +279,19 @@ export async function openPrint({ year, month, opts }) {
 
   try {
     status.textContent = 'Préparation…';
+    // Planning du mois (PDF ou photo enregistré dans Recettes), affiché en miniature en haut de la première feuille
+    let vignette = '';
+    if (opts.planning && month) {
+      const pl = planningDe(state.data, year, month);
+      const f = pl && await getFile(pl.fileIds[0]);
+      if (f) {
+        let src;
+        if (f.type === 'application/pdf') { try { src = (await pdfToImages(f.blob, 1.8))[0]; } catch { src = null; } }
+        else src = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => ok(null); r.readAsDataURL(f.blob); });
+        if (src) src = await rognerBlanc(src);
+        if (src) vignette = `<div class="planning-mini ${opts.planningPos === 'left' ? 'left' : 'right'}" style="width:${opts.planningTaille || 5.5}cm"><img src="${src}" alt="Planning ${MOIS[month - 1]} ${year}"></div>`;
+      }
+    }
     const bloc = [];
     if (opts.recap) bloc.push(recapSheet);
     if (opts.livreRec) bloc.push(recettesSheet);
@@ -266,11 +300,11 @@ export async function openPrint({ year, month, opts }) {
       // Une seule feuille A4 (paysage, tableaux larges) : le contenu s'enchaîne, la page ne change que s'il déborde.
       compact = false;
       let html = '';
-      bloc.forEach((fn, i) => { compact = i > 0; html += `<div class="combo-part">${fn(year, month).html}</div>`; });
+      bloc.forEach((fn, i) => { compact = i > 0; html += `<div class="combo-part">${i === 0 ? vignette : ''}${fn(year, month).html}</div>`; });
       compact = false;
       add(html, true).classList.add('combo');
     } else {
-      for (const fn of bloc) { const s = fn(year, month); add(s.html, s.land); }
+      bloc.forEach((fn, i) => { const s = fn(year, month); add((i === 0 ? vignette : '') + s.html, s.land); });
     }
     if (opts.fiscal && !month) add(`${docHead('Aide à la déclaration de revenus', year, 0)}${declarationHtml(state.data, year, { print: true })}`, false);
     if (opts.kmFisc && fraisKm(state.data, year, month || null).length) { const s = kmSheet(year, month); add(s.html, s.land); }
