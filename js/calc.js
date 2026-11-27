@@ -412,3 +412,29 @@ export function avancementDeclarations(data, year, periodicite, aujourdhui) {
   }
   return { total: list.length, faites, aFaire, periodes: list };
 }
+
+/* ---------- Jours travaillés par facture et délai de paiement ---------- */
+/** Jours de la facture : valeur saisie, sinon estimation montant HT ÷ TJM (marquée estimée). */
+export function joursFacture(f, tjm) {
+  const j = Number(f.jours);
+  if (f.jours !== undefined && f.jours !== null && f.jours !== '' && j > 0) return { jours: j, estime: false };
+  const t = Number(tjm) || 0;
+  return t > 0 && Number(f.montantHT) > 0 ? { jours: Math.round((Number(f.montantHT) / t) * 10) / 10, estime: true } : { jours: 0, estime: true };
+}
+
+/** Factures émises dans le mois : jours travaillés, date de paiement réelle et délai de paiement (jours). */
+export function facturesDuMois(data, year, month) {
+  const pre = prefix(year, month);
+  const actif = isAssujetti(data.settings);
+  const out = [];
+  for (const mission of data.missions) {
+    for (const f of mission.factures || []) {
+      if (!f.date || !f.date.startsWith(pre)) continue;
+      const jf = joursFacture(f, data.settings.tjm);
+      const delai = f.dateEncaissement ? Math.round((Date.parse(f.dateEncaissement) - Date.parse(f.date)) / 86400000) : null;
+      out.push({ mission, facture: f, ...factureAmounts(f, actif), jours: jf.jours, joursEstimes: jf.estime, datePaiement: f.dateEncaissement || '', delai });
+    }
+  }
+  out.sort((a, b) => a.facture.date.localeCompare(b.facture.date) || String(a.facture.numero).localeCompare(String(b.facture.numero)));
+  return out;
+}

@@ -109,3 +109,7 @@ Bouton **✉ Envoyer** sur chaque facture : message prérempli (modèle dans Ré
 ## Planning du mois
 
 Page **Recettes** d'un mois : carte « Planning » pour enregistrer le planning du mois (PDF ou photo ; remplacer / retirer / voir). Un planning par mois, sauvegardé et synchronisé avec les documents. Page **Imprimer** (mois choisi) : option « Planning du mois en petit en haut de la feuille » (à droite ou à gauche, taille 7,5 à 16 cm) ; le blanc en bas du PDF est rogné automatiquement.
+
+## Jours travaillés et paiement réel (récapitulatif mensuel)
+
+Chaque facture a un champ **Jours travaillés** (facultatif ; vide = estimation montant ÷ TJM des Réglages, affichée « ≈ »). Le récapitulatif mensuel imprimé ajoute le tableau « Jours travaillés et paiement des factures du mois » : facture, client, date, jours, montant HT, **date de paiement réelle** (ou « non encore payée »), délai de paiement en jours, totaux payés / en attente.

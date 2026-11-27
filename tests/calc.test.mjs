@@ -226,3 +226,17 @@ test('déclarations URSSAF : id stable, avancement et périodes en retard', () =
   assert.equal(avancementDeclarations(data, 2024, 'mensuelle', '2025-04-10').aFaire.length, 12);
   assert.ok(declarationDe(data, 2025, { start: 1, end: 1 }).fait);
 });
+
+import { joursFacture, facturesDuMois } from '../js/calc.js';
+test('jours travaillés par facture, paiement réel et délai', () => {
+  assert.deepEqual(joursFacture({ montantHT: 3600 }, 300), { jours: 12, estime: true });
+  assert.deepEqual(joursFacture({ montantHT: 3600, jours: 11.5 }, 300), { jours: 11.5, estime: false });
+  const data = { settings: { tjm: 300 }, missions: [{ client: 'PO', factures: [
+    { id: 'a', numero: 'F1', date: '2026-11-26', montantHT: 3600, jours: 12, dateEncaissement: '2026-12-10' },
+    { id: 'b', numero: 'F2', date: '2026-11-03', montantHT: 600, dateEncaissement: '' },
+    { id: 'c', numero: 'F0', date: '2026-10-30', montantHT: 100 }] }] };
+  const l = facturesDuMois(data, 2026, 11);
+  assert.deepEqual(l.map((x) => x.facture.numero), ['F2', 'F1']);
+  assert.equal(l[1].delai, 14); assert.equal(l[1].datePaiement, '2026-12-10');
+  assert.equal(l[0].delai, null); assert.equal(l[0].jours, 2); assert.equal(l[0].joursEstimes, true);
+});

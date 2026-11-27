@@ -194,7 +194,7 @@ function openFactureForm(m, f = null, devis = null) {
   const cur = f || {
     numero: nextFactureNumber(state.data, state.year), date: today(),
     montantHT: devis ? (reste > 0 ? reste : '') : s.resteAFacturer > 0 ? s.resteAFacturer : '', tvaTaux: isAssujetti(state.data.settings) ? (state.data.settings.tvaTaux || 20) : 0,
-    dateEncaissement: '', mode: '', fileId: null,
+    dateEncaissement: '', mode: '', fileId: null, jours: '',
   };
   const modal = openModal({
     title: f ? 'Modifier la facture' : devis ? `Facturer le devis ${devis.numero || ''}`.trim() : 'Ajouter une facture',
@@ -203,6 +203,7 @@ function openFactureForm(m, f = null, devis = null) {
       ${field('Numéro de facture *', `<input name="numero" required value="${esc(cur.numero)}">`)}
       ${field('Date de la facture', `<input name="date" type="date" required value="${esc(cur.date)}">`)}
       ${field('Montant HT (€) *', `<input name="montantHT" inputmode="decimal" required value="${esc(cur.montantHT)}">`)}
+      ${field('Jours travaillés', `<input name="jours" inputmode="decimal" value="${esc(cur.jours ?? '')}">`, `Facultatif. Vide = estimé au montant ÷ ${state.data.settings.tjm || 300} € (TJM des Réglages). Affiché dans le récapitulatif mensuel.`)}
       ${isAssujetti(state.data.settings) ? field('Taux de TVA (%)', `<input name="tvaTaux" inputmode="decimal" value="${esc(cur.tvaTaux)}">`, 'TVA ajoutée au montant HT (20 %, 10 %, 5,5 %…).') : ''}
       <fieldset><legend>Encaissement</legend>
         ${field('Date d\'encaissement', `<input name="dateEncaissement" type="date" value="${esc(cur.dateEncaissement)}">`, 'Laissez vide tant que le paiement n\'est pas reçu : le CA n\'est compté qu\'à cette date.')}
@@ -226,7 +227,7 @@ function openFactureForm(m, f = null, devis = null) {
     const ids = await fp.commit();
     const rec = {
       id: f ? f.id : uid(), numero: fd.numero, date: fd.date, montantHT: num(fd.montantHT), tvaTaux: isAssujetti(state.data.settings) ? num(fd.tvaTaux) : 0,
-      dateEncaissement: fd.dateEncaissement || '', mode: fd.mode, fileId: ids[0] || null,
+      dateEncaissement: fd.dateEncaissement || '', mode: fd.mode, fileId: ids[0] || null, jours: num(fd.jours) || '',
       ...((f && f.devisId) || devis ? { devisId: f ? f.devisId : devis.id } : {}),
     };
     m.factures = f ? m.factures.map((x) => (x.id === f.id ? rec : x)) : [...(m.factures || []), rec];

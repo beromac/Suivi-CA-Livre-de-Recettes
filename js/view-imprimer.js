@@ -3,7 +3,7 @@ import { state } from './state.js';
 import { MOIS, CATEGORIES, HORS_DEPENSES, recettes, depenses, fraisKm, totauxKm, sumRecettes, summarize, summarizeYear, expenseAmounts, margeTva, margePlafond, rateFor, round2, suiviMois, isAssujetti, relevesAImprimer } from './calc.js';
 import { esc, eur, fmtDate, today, pct } from './util.js';
 import { getFile, pdfToImages } from './files.js';
-import { planningDe } from './calc.js';
+import { planningDe, facturesDuMois } from './calc.js';
 import { toast } from './ui.js';
 import { tvaHtml } from './tva-view.js';
 import { chartsHtml } from './charts.js';
@@ -69,6 +69,21 @@ function docHead(title, year, month) {
     <div class="muted right">${esc(s.nom || '')}${s.activite ? `<br>${esc(s.activite)}` : ''}${s.siret ? `<br>SIRET ${esc(s.siret)}` : ''}${s.adresse ? `<br>${esc(s.adresse)}` : ''}<br>Édité le ${fmtDate(today())}</div></div>`;
 }
 
+/** Factures émises dans le mois : jours travaillés, date du paiement réel, délai. */
+function joursHtml(data, year, month) {
+  const l = facturesDuMois(data, year, month);
+  if (!l.length) return '';
+  const nbj = (n) => String(Math.round(n * 10) / 10).replace('.', ',');
+  const tot = l.reduce((t, x) => ({ j: t.j + x.jours, ht: t.ht + x.ht, paye: t.paye + (x.datePaiement ? x.ht : 0) }), { j: 0, ht: 0, paye: 0 });
+  const estim = l.some((x) => x.joursEstimes && x.jours);
+  return `<h2>Jours travaillés et paiement des factures de ${MOIS[month - 1].toLowerCase()}</h2>
+    <div class="table-wrap"><table><thead><tr><th>Facture</th><th>Client</th><th>Date facture</th><th class="num">Jours travaillés</th><th class="num">Montant HT</th><th>Payée le (réel)</th><th class="num">Délai</th></tr></thead><tbody>
+    ${l.map((x) => `<tr><td>${esc(x.facture.numero)}</td><td>${esc(x.mission.client)}</td><td>${fmtDate(x.facture.date)}</td><td class="num">${x.jours ? `${x.joursEstimes ? '≈ ' : ''}${nbj(x.jours)}` : '—'}</td><td class="num">${eur(x.ht)}</td>
+      <td>${x.datePaiement ? fmtDate(x.datePaiement) : '<em>non encore payée</em>'}</td><td class="num">${x.delai != null ? `${x.delai} j` : ''}</td></tr>`).join('')}
+    </tbody><tfoot><tr><td colspan="3">TOTAL</td><td class="num">${nbj(tot.j)}</td><td class="num">${eur(tot.ht)}</td><td colspan="2">${eur(tot.paye)} payés${tot.ht - tot.paye > 0.005 ? ` · ${eur(tot.ht - tot.paye)} en attente` : ''}</td></tr></tfoot></table></div>
+    ${estim ? '<p class="muted">≈ : jours estimés (montant ÷ TJM) ; saisissez les jours exacts sur la facture (fiche mission).</p>' : ''}`;
+}
+
 function recapSheet(year, month) {
   const { data } = state;
   const t = margeTva(data, year);
@@ -101,7 +116,8 @@ function recapSheet(year, month) {
       ${line('Dépenses HT (hors URSSAF et virements perso)', eur(s.depensesHT))}
       ${line('Virements personnels', eur(s.perso))}
       ${line('Solde du mois (recettes − dépenses − URSSAF dû)', eur(s.tresorerie), true)}
-    </tbody></table></div>` };
+    </tbody></table></div>
+    ${joursHtml(data, year, month)}` };
 }
 
 function byMonth(list, getDate) {
