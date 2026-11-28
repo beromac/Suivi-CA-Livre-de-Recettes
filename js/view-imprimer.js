@@ -24,6 +24,9 @@ export function render() {
       <label class="field"><span>Période</span>
         <select name="month"><option value="0"${defMonth === 0 ? ' selected' : ''}>Année ${year} complète</option>
         ${MOIS.map((n, i) => `<option value="${i + 1}"${defMonth === i + 1 ? ' selected' : ''}>${n} ${year}</option>`).join('')}</select></label>
+      <label class="field"><span>… jusqu'au mois de <small class="muted">(facultatif)</small></span>
+        <select name="monthEnd"><option value="0">— un seul mois —</option>${MOIS.map((n, i) => `<option value="${i + 1}">${n} ${year}</option>`).join('')}</select>
+        <small class="muted">Pour imprimer plusieurs mois d'un coup (par exemple des mois sans recette, qui servent de justificatif) : récapitulatif unique + un livre par mois.</small></label>
       <fieldset><legend>Récapitulatifs</legend>
         <label class="check"><input type="checkbox" name="recap" checked> Récapitulatif (recettes, dépenses, URSSAF, trésorerie)</label>
         <label class="check"><input type="checkbox" name="livreRec" checked> Livre chronologique des recettes (classé par date d'encaissement)</label>
@@ -52,14 +55,15 @@ export function render() {
         const opts = Object.fromEntries(['recap', 'livreRec', 'livreDep', 'groupe', 'planning', 'kmFisc', 'fiscal', 'jFac', 'jDevis', 'jDep', 'jRel'].map((k) => [k, fd.has(k)]));
         opts.planningPos = fd.get('planningPos'); opts.planningTaille = Number(fd.get('planningTaille')) || 10;
         if (!['recap', 'livreRec', 'livreDep', 'kmFisc', 'fiscal', 'jFac', 'jDevis', 'jDep', 'jRel'].some((k) => opts[k])) { toast('Cochez au moins un document', 'err'); return; }
-        openPrint({ year, month: Number(fd.get('month')), opts });
+        openPrint({ year, month: Number(fd.get('month')), monthEnd: Number(fd.get('monthEnd')) || 0, opts });
       });
     },
   };
 }
 
 /* ===================== Construction des feuilles ===================== */
-const periodLabel = (year, month) => (month ? `${MOIS[month - 1]} ${year}` : `Année ${year}`);
+let rangeLabel = ''; // libellé d'une période de plusieurs mois (ex. « Janvier à mars 2026 »)
+const periodLabel = (year, month) => rangeLabel || (month ? `${MOIS[month - 1]} ${year}` : `Année ${year}`);
 
 let compact = false; // en-tête réduit quand plusieurs documents partagent la même feuille
 function docHead(title, year, month) {
@@ -82,6 +86,23 @@ function joursHtml(data, year, month) {
       <td>${x.datePaiement ? fmtDate(x.datePaiement) : '<em>non encore payée</em>'}</td><td class="num">${x.delai != null ? `${x.delai} j` : ''}</td></tr>`).join('')}
     </tbody><tfoot><tr><td colspan="3">TOTAL</td><td class="num">${nbj(tot.j)}</td><td class="num">${eur(tot.ht)}</td><td colspan="2">${eur(tot.paye)} payés${tot.ht - tot.paye > 0.005 ? ` · ${eur(tot.ht - tot.paye)} en attente` : ''}</td></tr></tfoot></table></div>
     ${estim ? '<p class="muted">≈ : jours estimés (montant ÷ TJM) ; saisissez les jours exacts sur la facture (fiche mission).</p>' : ''}`;
+}
+
+/** Récapitulatif de plusieurs mois consécutifs : une ligne par mois, même sans recette (justificatif d'absence d'activité). */
+function recapPeriode(year, months) {
+  const { data } = state;
+  const ss = months.map((m) => ({ m, s: summarize(data, year, m) }));
+  const tot = ss.reduce((t, { s }) => ({ rec: t.rec + s.recettesHT, du: t.du + s.urssafDu, paye: t.paye + s.urssafPaye, dep: t.dep + s.depensesHT, perso: t.perso + s.perso, treso: t.treso + s.tresorerie }), { rec: 0, du: 0, paye: 0, dep: 0, perso: 0, treso: 0 });
+  rangeLabel = `${MOIS[months[0] - 1]} à ${MOIS[months[months.length - 1] - 1].toLowerCase()} ${year}`;
+  const head = docHead('Récapitulatif mensuel', year, months[0]);
+  rangeLabel = '';
+  const jours = months.map((m) => joursHtml(data, year, m)).join('');
+  return { land: false, html: `${head}
+    <div class="table-wrap"><table><thead><tr><th>Mois</th><th class="num">Recettes encaissées HT</th><th class="num">URSSAF dus</th><th class="num">URSSAF payés</th><th class="num">Dépenses HT</th><th class="num">Virements perso</th><th class="num">Solde</th></tr></thead><tbody>
+      ${ss.map(({ m, s }) => `<tr><td>${MOIS[m - 1]} ${year}</td><td class="num">${eur(s.recettesHT)}</td><td class="num">${eur(s.urssafDu)}</td><td class="num">${eur(s.urssafPaye)}</td><td class="num">${eur(s.depensesHT)}</td><td class="num">${eur(s.perso)}</td><td class="num">${eur(s.tresorerie)}</td></tr>`).join('')}
+    </tbody><tfoot><tr><td>TOTAL</td><td class="num">${eur(tot.rec)}</td><td class="num">${eur(tot.du)}</td><td class="num">${eur(tot.paye)}</td><td class="num">${eur(tot.dep)}</td><td class="num">${eur(tot.perso)}</td><td class="num">${eur(tot.treso)}</td></tr></tfoot></table></div>
+    ${tot.rec === 0 ? `<p><strong>Aucune recette encaissée</strong> sur la période ${MOIS[months[0] - 1].toLowerCase()} – ${MOIS[months[months.length - 1] - 1].toLowerCase()} ${year} : chiffre d'affaires à déclarer = 0,00 €.</p>` : ''}
+    ${jours}` };
 }
 
 function recapSheet(year, month) {
@@ -280,7 +301,8 @@ function wire() {
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#print-overlay').hidden) closePreview(); });
 }
 
-export async function openPrint({ year, month, opts }) {
+export async function openPrint({ year, month, monthEnd = 0, opts }) {
+  const months = month && monthEnd > month ? Array.from({ length: monthEnd - month + 1 }, (_, i) => month + i) : null;
   wire();
   const my = ++token;
   const root = $('#print-root');
@@ -297,7 +319,7 @@ export async function openPrint({ year, month, opts }) {
     status.textContent = 'Préparation…';
     // Planning du mois (PDF ou photo enregistré dans Recettes), affiché en miniature en haut de la première feuille
     let vignette = '';
-    if (opts.planning && month) {
+    if (opts.planning && month && !months) {
       const pl = planningDe(state.data, year, month);
       const f = pl && await getFile(pl.fileIds[0]);
       if (f) {
@@ -309,9 +331,9 @@ export async function openPrint({ year, month, opts }) {
       }
     }
     const bloc = [];
-    if (opts.recap) bloc.push(recapSheet);
-    if (opts.livreRec) bloc.push(recettesSheet);
-    if (opts.livreDep) bloc.push(depensesSheet);
+    if (opts.recap) bloc.push(months ? () => recapPeriode(year, months) : recapSheet);
+    if (opts.livreRec) bloc.push(...(months ? months.map((m) => () => recettesSheet(year, m)) : [recettesSheet]));
+    if (opts.livreDep) bloc.push(...(months ? months.map((m) => () => depensesSheet(year, m)) : [depensesSheet]));
     if (opts.groupe && bloc.length > 1) {
       // Une seule feuille A4 (paysage, tableaux larges) : le contenu s'enchaîne, la page ne change que s'il déborde.
       compact = false;
@@ -323,9 +345,9 @@ export async function openPrint({ year, month, opts }) {
       bloc.forEach((fn, i) => { const s = fn(year, month); add((i === 0 ? vignette : '') + s.html, s.land); });
     }
     if (opts.fiscal && !month) add(`${docHead('Aide à la déclaration de revenus', year, 0)}${declarationHtml(state.data, year, { print: true })}`, false);
-    if (opts.kmFisc && fraisKm(state.data, year, month || null).length) { const s = kmSheet(year, month); add(s.html, s.land); }
+    for (const m of months || [month]) if (opts.kmFisc && fraisKm(state.data, year, m || null).length) { const s = kmSheet(year, m); add(s.html, s.land); }
 
-    const pieces = collectPieces(year, month, opts);
+    const pieces = months ? months.flatMap((m) => collectPieces(year, m, opts)) : collectPieces(year, month, opts);
     let n = 0;
     for (const p of pieces) {
       if (my !== token) return;

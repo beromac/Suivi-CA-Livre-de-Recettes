@@ -113,3 +113,7 @@ Page **Recettes** d'un mois : carte « Planning » pour enregistrer le planning 
 ## Jours travaillés et paiement réel (récapitulatif mensuel)
 
 Chaque facture a un champ **Jours travaillés** (facultatif ; vide = estimation montant ÷ TJM des Réglages, affichée « ≈ »). Le récapitulatif mensuel imprimé ajoute le tableau « Jours travaillés et paiement des factures du mois » : facture, client, date, jours, montant HT, **date de paiement réelle** (ou « non encore payée »), délai de paiement en jours, totaux payés / en attente.
+
+## Récapitulatif de plusieurs mois
+
+Page Imprimer : « … jusqu'au mois de » permet d'imprimer plusieurs mois consécutifs d'un coup. Le récapitulatif est unique (une ligne par mois + total, mention « Aucune recette encaissée » si le CA est nul), suivi d'un livre des recettes et des dépenses par mois. Utile comme justificatif des mois sans activité.
