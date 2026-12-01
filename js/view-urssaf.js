@@ -45,7 +45,7 @@ export function render() {
     </div>`;
 
   const av = avancementDeclarations(data, year, per, t);
-  const attest = (data.documents || []).filter((d) => !estDeclaration(d) && d.categorie === 'urssaf')
+  const attest = (data.documents || []).filter((d) => !estDeclaration(d) && (d.categorie === 'urssaf' || d.categorie === 'vigilance'))
     .sort((a, b) => String(b.dateDocument || '').localeCompare(String(a.dateDocument || '')));
   const badgeDoc = (d) => { const st = statutDocument(d, t, 60); return st.etat === 'expire' ? '<span class="badge warn">expirée</span>' : st.etat === 'bientot' ? `<span class="badge warn">expire dans ${st.jours} j</span>` : st.etat === 'ok' ? '<span class="badge ok">valide</span>' : ''; };
   const attHtml = `<h2>Attestations et documents URSSAF</h2>
@@ -100,7 +100,7 @@ export function render() {
       root.querySelectorAll('[data-decl]').forEach((b) => b.addEventListener('click', () => openDeclForm(findP(b.dataset.decl), save)));
       root.querySelectorAll('[data-editdoc]').forEach((b) => b.addEventListener('click', () => openDocumentForm((data.documents || []).find((x) => x.id === b.dataset.editdoc))));
       const na = root.querySelector('[data-newatt]');
-      if (na) na.addEventListener('click', () => openDocumentForm(null, { categorie: 'urssaf', titre: 'Attestation de vigilance URSSAF', organisme: 'URSSAF' }));
+      if (na) na.addEventListener('click', () => openDocumentForm(null, { categorie: 'vigilance', titre: 'Attestation de vigilance URSSAF', organisme: 'URSSAF' }));
       root.querySelectorAll('[data-year]').forEach((b) => b.addEventListener('click', () => { setYear(Number(b.dataset.year)); hooks.render(); }));
       const ap = root.querySelector('[data-allpast]');
       if (ap) ap.addEventListener('click', async () => {

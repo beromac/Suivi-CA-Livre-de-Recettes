@@ -4,6 +4,7 @@ import { esc, eur, fmtDate, today, uid } from './util.js';
 import { openModal, confirmBox, toast, field, options, FilePicker, viewFile } from './ui.js';
 import { deleteFiles } from './files.js';
 import { openEnvoiFacture } from './mail.js';
+import { vigilanceMission, derniereVigilance, VIGILANCE_SEUIL_HT, VIGILANCE_MOIS } from './calc.js';
 
 const num = (v) => (v === '' || v == null ? 0 : Number(String(v).replace(',', '.')));
 
@@ -25,9 +26,10 @@ export function renderList(params, query) {
     const s = stat(m);
     const badge = s.resteAEncaisser > 0 ? `<span class="badge warn">${eur(s.resteAEncaisser)} à encaisser</span>`
       : (s.factureHT > 0 ? '<span class="badge ok">Encaissée</span>' : '<span class="badge">Pas de facture</span>');
+    const vig = vigilanceMission(m, today()); const vigBadge = vig.etat === 'a-envoyer' || vig.etat === 'a-renvoyer' ? ' <span class="badge warn">📨 attestation</span>' : '';
     return `<tr class="click" data-go="${m.id}">
       <td><strong>${esc(m.client)}</strong><div class="muted">${esc(m.ref || '')}${m.ref && m.nature ? ' · ' : ''}${esc(m.nature || '')}</div></td>
-      <td class="num">${eur(s.devisHT)}</td><td class="num">${eur(s.factureHT)}</td><td class="num">${eur(s.encaisseHT)}</td><td>${badge}</td></tr>`;
+      <td class="num">${eur(s.devisHT)}</td><td class="num">${eur(s.factureHT)}</td><td class="num">${eur(s.encaisseHT)}</td><td>${badge}${vigBadge}</td></tr>`;
   }).join('');
 
   const html = `
@@ -101,6 +103,7 @@ export function renderDetail(params) {
       <div class="card"><div class="card-label">Facturé HT</div><div class="card-value">${eur(s.factureHT)}</div><div class="muted">reste à facturer ${eur(s.resteAFacturer)}</div></div>
       <div class="card"><div class="card-label">Encaissé HT</div><div class="card-value">${eur(s.encaisseHT)}</div><div class="muted">reste à encaisser ${eur(s.resteAEncaisser)}</div></div>
     </div>
+    ${vigilanceBlock(m)}
     <div class="page-head"><h2>Devis signés</h2><button class="btn" data-add-devis>＋ Ajouter un devis</button></div>
     ${(m.devis || []).length ? `<div class="table-wrap"><table><thead><tr><th>N°</th><th>Signé le</th><th class="num">HT</th><th>Fichier</th><th></th></tr></thead><tbody>${devisRows}</tbody></table></div>` : '<p class="empty">Aucun devis enregistré.</p>'}
     <div class="page-head"><h2>Factures</h2><button class="btn" data-add-fac>＋ Ajouter une facture</button></div>
@@ -121,6 +124,12 @@ export function renderDetail(params) {
       root.querySelector('[data-add-fac]').addEventListener('click', () => openFactureForm(m));
       root.querySelectorAll('[data-devis-fac]').forEach((b) => b.addEventListener('click', () => openFactureForm(m, null, m.devis.find((d) => d.id === b.dataset.devisFac))));
       root.querySelectorAll('[data-edit-devis]').forEach((b) => b.addEventListener('click', () => openDevisForm(m, m.devis.find((d) => d.id === b.dataset.editDevis))));
+      root.querySelector('[data-vig-first]')?.addEventListener('change', async (e) => {
+        if (e.target.checked) openVigilanceEnvoi(m);
+        else if (await confirmBox('Retirer tous les envois enregistrés ?', { ok: 'Retirer', danger: true })) { m.vigilance = { envois: [] }; await saveMission(m); hooks.render(); } else e.target.checked = true;
+      });
+      root.querySelector('[data-vig-add]')?.addEventListener('click', () => openVigilanceEnvoi(m));
+      root.querySelectorAll('[data-vig-del]').forEach((b) => b.addEventListener('click', async () => { m.vigilance = { envois: m.vigilance.envois.filter((x) => x.id !== b.dataset.vigDel) }; await saveMission(m); hooks.render(); }));
       root.querySelectorAll('[data-mail-fac]').forEach((b) => b.addEventListener('click', () => openEnvoiFacture(m, m.factures.find((f) => f.id === b.dataset.mailFac))));
       root.querySelectorAll('[data-edit-fac]').forEach((b) => b.addEventListener('click', () => openFactureForm(m, m.factures.find((f) => f.id === b.dataset.editFac))));
       root.querySelectorAll('[data-enc]').forEach((b) => b.addEventListener('click', () => openEncaisser(m.id, b.dataset.enc)));
@@ -154,6 +163,41 @@ export function openMissionForm(m = null) {
     await saveMission(mission);
     modal.close(); toast('Mission enregistrée');
     if (isNew) location.hash = `#/mission/${mission.id}`; else hooks.render();
+  });
+}
+
+/** Bloc « Attestation de vigilance » : visible dès que la mission atteint 5 000 € HT (devis ou facturé). */
+function vigilanceBlock(m) {
+  const v = vigilanceMission(m, today());
+  if (!v.requis && !v.envois.length) return '';
+  const att = derniereVigilance(state.data, today());
+  const alerte = v.etat === 'a-envoyer' ? `<div class="notice warn">⚠ Cette mission atteint <strong>${eur(v.montant)} HT</strong> (seuil ${eur(VIGILANCE_SEUIL_HT)}) : le client doit recevoir votre <strong>attestation de vigilance</strong>.</div>`
+    : v.etat === 'a-renvoyer' ? `<div class="notice warn">⚠ Dernier envoi le ${fmtDate(v.dernier)} : la mission est toujours en cours, l'attestation doit être <strong>renvoyée tous les ${VIGILANCE_MOIS} mois</strong>.</div>` : '';
+  const attInfo = !att ? '<span class="badge warn">Aucune attestation enregistrée</span> <a href="#/documents">Ajouter dans Documents</a>'
+    : att.expiree ? `<span class="badge warn">Attestation du ${fmtDate(att.doc.dateDocument)} périmée (plus de ${VIGILANCE_MOIS} mois)</span> <a href="#/documents">Ajouter la nouvelle</a>`
+    : `<span class="badge ok">Attestation valable jusqu'au ${fmtDate(att.fin)}</span>`;
+  return `<div class="card vigilance-card"><h2 style="margin-top:0">📨 Attestation de vigilance</h2>${alerte}
+    <p class="muted">Obligatoire pour un contrat d'au moins ${eur(VIGILANCE_SEUIL_HT)} HT : à remettre au client à la signature, puis tous les ${VIGILANCE_MOIS} mois tant que la mission dure. ${attInfo}</p>
+    <label class="check"><input type="checkbox" data-vig-first${v.envois.length ? ' checked' : ''}> Attestation envoyée au client</label>
+    ${v.envois.length ? `<ul class="vig-list">${v.envois.map((e) => `<li>Envoyée le <strong>${fmtDate(e.date)}</strong>${e.attestation ? ` <span class="muted">(attestation du ${fmtDate(e.attestation)})</span>` : ''} <button class="link" data-vig-del="${e.id}">retirer</button></li>`).join('')}</ul>
+      <p><button class="btn small" data-vig-add>＋ Nouvel envoi (renouvellement 6 mois)</button>${v.prochain ? ` <span class="muted">Prochain rappel : ${fmtDate(v.prochain)}</span>` : ''}</p>` : ''}</div>`;
+}
+
+function openVigilanceEnvoi(m) {
+  const att = derniereVigilance(state.data, today());
+  const modal = openModal({
+    title: "Envoi de l'attestation de vigilance",
+    body: `<form class="form">
+      ${field("Date d'envoi", `<input name="date" type="date" required value="${today()}">`)}
+      ${att && !att.expiree ? `<p class="muted">Attestation jointe : celle du ${fmtDate(att.doc.dateDocument)}, valable jusqu'au ${fmtDate(att.fin)}.</p>` : `<div class="notice warn">${att ? 'Votre attestation est périmée' : 'Aucune attestation enregistrée'} : pensez à en télécharger une nouvelle avant l'envoi.</div>`}
+      <div class="form-actions"><button type="button" class="btn" data-close2>Annuler</button><button class="btn primary">Enregistrer l'envoi</button></div></form>`,
+  });
+  modal.$('[data-close2]').addEventListener('click', () => { modal.close(); hooks.render(); });
+  modal.$('form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = Object.fromEntries(new FormData(e.target));
+    m.vigilance = { envois: [...((m.vigilance && m.vigilance.envois) || []), { id: uid(), date: fd.date, ...(att ? { attestation: att.doc.dateDocument || '' } : {}) }] };
+    await saveMission(m); modal.close(); toast('Envoi enregistré'); hooks.render();
   });
 }
 

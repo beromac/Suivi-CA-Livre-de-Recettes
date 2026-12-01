@@ -344,6 +344,7 @@ export function caCumule(data, year) {
 
 /** Catégories des documents administratifs. */
 export const CATEGORIES_DOC = {
+  vigilance: 'Attestation de vigilance URSSAF',
   urssaf: 'URSSAF / cotisations',
   assurance: 'Assurance (RCP, décennale…)',
   impots: 'Impôts (SIE, CFE, TVA)',
@@ -437,4 +438,43 @@ export function facturesDuMois(data, year, month) {
   }
   out.sort((a, b) => a.facture.date.localeCompare(b.facture.date) || String(a.facture.numero).localeCompare(String(b.facture.numero)));
   return out;
+}
+
+/* ---------- Attestation de vigilance (URSSAF) ----------
+ * Le client (donneur d'ordre) doit la demander pour tout contrat d'au moins 5 000 € HT, à la signature puis tous les 6 mois
+ * tant que le contrat dure. L'attestation est valable 6 mois. */
+export const VIGILANCE_SEUIL_HT = 5000;
+export const VIGILANCE_MOIS = 6;
+
+/** Ajoute n mois à une date ISO (jour ramené à la fin du mois si besoin). */
+export function addMonthsIso(iso, n) {
+  const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1 + n, 1));
+  const last = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate();
+  return `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, '0')}-${String(Math.min(d, last)).padStart(2, '0')}`;
+}
+
+/** Attestation de vigilance la plus récente enregistrée (ou null) avec son état de validité. */
+export function derniereVigilance(data, aujourdhui) {
+  const l = (data.documents || []).filter((d) => d.categorie === 'vigilance' && !estDeclaration(d) && !estPlanning(d))
+    .sort((a, b) => String(b.dateDocument || '').localeCompare(String(a.dateDocument || '')));
+  const d = l[0];
+  if (!d) return null;
+  const fin = d.dateEcheance || (d.dateDocument ? addMonthsIso(d.dateDocument, VIGILANCE_MOIS) : '');
+  return { doc: d, fin, expiree: !!fin && fin < aujourdhui };
+}
+
+/** Situation d'une mission vis-à-vis de l'attestation de vigilance. */
+export function vigilanceMission(m, aujourdhui) {
+  const st = missionStats(m);
+  const montant = Math.max(st.devisHT, st.factureHT);
+  const requis = montant >= VIGILANCE_SEUIL_HT;
+  const envois = [...((m.vigilance && m.vigilance.envois) || [])].sort((a, b) => a.date.localeCompare(b.date));
+  const dernier = envois.length ? envois[envois.length - 1].date : '';
+  const limite = addMonthsIso(aujourdhui, -VIGILANCE_MOIS);
+  const dates = [...(m.devis || []).map((d) => d.dateSignature), ...(m.factures || []).map((f) => f.date)].filter(Boolean);
+  const enCours = dates.some((d) => d >= limite) || st.resteAFacturer > 0 || st.resteAEncaisser > 0;
+  let etat = 'non-requis';
+  if (requis) etat = !envois.length ? 'a-envoyer' : (dernier <= limite && enCours ? 'a-renvoyer' : 'ok');
+  return { requis, montant, envois, dernier, prochain: dernier ? addMonthsIso(dernier, VIGILANCE_MOIS) : '', enCours, etat };
 }

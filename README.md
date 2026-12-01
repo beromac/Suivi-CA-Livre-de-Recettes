@@ -117,3 +117,8 @@ Chaque facture a un champ **Jours travaillés** (facultatif ; vide = estimation 
 ## Récapitulatif de plusieurs mois
 
 Page Imprimer : « … jusqu'au mois de » permet d'imprimer plusieurs mois consécutifs d'un coup. Le récapitulatif est unique (une ligne par mois + total, mention « Aucune recette encaissée » si le CA est nul), suivi d'un livre des recettes et des dépenses par mois. Utile comme justificatif des mois sans activité.
+
+## Attestation de vigilance (URSSAF)
+
+- **Documents** : catégorie « Attestation de vigilance URSSAF ». La fin de validité est calculée automatiquement à 6 mois après la date du document (modifiable). Dès qu'elle a plus de 6 mois, un rappel s'affiche dans le Récap (et dans la page Documents) pour en télécharger une nouvelle.
+- **Missions** : dès qu'une mission atteint 5 000 € HT (devis signés ou facturé, le plus élevé), un bloc « Attestation de vigilance » apparaît avec la case **« Attestation envoyée au client »** et la **date de chaque envoi**. Rappel dans le Récap tant qu'aucun envoi n'est enregistré, puis tous les 6 mois si la mission est toujours en cours (bouton « Nouvel envoi »). Badge « 📨 attestation » dans la liste des missions.

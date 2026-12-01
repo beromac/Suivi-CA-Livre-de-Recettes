@@ -240,3 +240,19 @@ test('jours travaillés par facture, paiement réel et délai', () => {
   assert.equal(l[1].delai, 14); assert.equal(l[1].datePaiement, '2026-12-10');
   assert.equal(l[0].delai, null); assert.equal(l[0].jours, 2); assert.equal(l[0].joursEstimes, true);
 });
+
+import { addMonthsIso, vigilanceMission, derniereVigilance } from '../js/calc.js';
+test('attestation de vigilance : 6 mois et seuil de 5 000 € HT', () => {
+  assert.equal(addMonthsIso('2026-08-31', 6), '2027-02-28');
+  assert.equal(addMonthsIso('2026-12-01', -6), '2026-06-01');
+  const m = { devis: [{ montantHT: 5000, dateSignature: '2026-06-10' }], factures: [] };
+  assert.equal(vigilanceMission({ devis: [{ montantHT: 4999 }], factures: [] }, '2026-12-01').etat, 'non-requis');
+  assert.equal(vigilanceMission(m, '2026-12-01').etat, 'a-envoyer');
+  const m2 = { ...m, vigilance: { envois: [{ id: 'e', date: '2026-06-12' }] } };
+  assert.equal(vigilanceMission(m2, '2026-11-30').etat, 'ok');
+  assert.equal(vigilanceMission(m2, '2026-12-20').etat, 'a-renvoyer');
+  assert.equal(vigilanceMission({ ...m2, devis: [{ montantHT: 5000, dateSignature: '2025-01-01' }], factures: [{ montantHT: 5000, date: '2025-02-01', dateEncaissement: '2025-03-01' }] }, '2027-06-01').etat, 'ok'); // mission terminée : plus de renvoi
+  const d = derniereVigilance({ documents: [{ id: 'a', categorie: 'vigilance', dateDocument: '2026-05-01' }, { id: 'b', categorie: 'vigilance', dateDocument: '2026-08-01' }] }, '2026-12-01');
+  assert.equal(d.doc.id, 'b'); assert.equal(d.fin, '2027-02-01'); assert.equal(d.expiree, false);
+  assert.equal(derniereVigilance({ documents: [{ id: 'a', categorie: 'vigilance', dateDocument: '2026-05-01' }] }, '2026-12-01').expiree, true);
+});
