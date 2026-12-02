@@ -1,5 +1,6 @@
 import { state, hooks, saveDepense, deleteDepense, saveDocument } from './state.js';
 import { saveFile, deleteFiles } from './files.js';
+import { preparerFichier } from './crop.js';
 import { MOIS, CATEGORIES, MODES, recettes, depenses, sumRecettes, summarize, expenseAmounts, rateFor, round2, HORS_DEPENSES, isAssujetti, planningId, planningDe } from './calc.js';
 import { esc, eur, fmtDate, today, uid, pct } from './util.js';
 import { planKm, baremeFor, CV_LABELS, clampCv } from './bareme.js';
@@ -31,7 +32,8 @@ function bindPlanning(root, year, month) {
   const inp = root.querySelector('[data-plan-file]');
   root.querySelector('[data-plan-add]')?.addEventListener('click', () => inp.click());
   inp?.addEventListener('change', async () => {
-    const file = inp.files[0]; if (!file) return;
+    const brut = inp.files[0]; inp.value = ''; if (!brut) return;
+    const [file] = await preparerFichier(brut); if (!file) return;
     const cur = planningDe(state.data, year, month);
     const id = await saveFile(file);
     await saveDocument({ ...(cur || {}), id: planningId(year, month), kind: 'planning', categorie: 'planning', annee: year, month, titre: `Planning ${MOIS[month - 1]} ${year}`, fileIds: [id] });

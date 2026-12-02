@@ -1,3 +1,4 @@
+import { preparerFichier } from './crop.js';
 import { esc } from './util.js';
 import { getFile, saveFile, deleteFiles } from './files.js';
 
@@ -92,8 +93,10 @@ export class FilePicker {
       ${full ? '' : `<div class="pick-btns">
         <label class="btn small">📎 Ajouter un fichier<input type="file" accept="image/*,application/pdf" ${this.multiple ? 'multiple' : ''} hidden data-pick></label>
         <label class="btn small">📷 Prendre une photo<input type="file" accept="image/*" capture="environment" hidden data-pick></label></div>`}`;
-    this.el.querySelectorAll('[data-pick]').forEach((inp) => inp.addEventListener('change', () => {
-      this.added.push(...inp.files);
+    this.el.querySelectorAll('[data-pick]').forEach((inp) => inp.addEventListener('change', async () => {
+      // Une photo est recadrée puis enregistrée en PDF ; un PDF est gardé tel quel.
+      const files = [...inp.files]; inp.value = '';
+      for (const f of files) this.added.push(...(await preparerFichier(f)));
       this.render();
     }));
     this.el.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => viewFile(b.dataset.view)));

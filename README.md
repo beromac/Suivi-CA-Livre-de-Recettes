@@ -122,3 +122,7 @@ Page Imprimer : « … jusqu'au mois de » permet d'imprimer plusieurs mois cons
 
 - **Documents** : catégorie « Attestation de vigilance URSSAF ». La fin de validité est calculée automatiquement à 6 mois après la date du document (modifiable). Dès qu'elle a plus de 6 mois, un rappel s'affiche dans le Récap (et dans la page Documents) pour en télécharger une nouvelle.
 - **Missions** : dès qu'une mission atteint 5 000 € HT (devis signés ou facturé, le plus élevé), un bloc « Attestation de vigilance » apparaît avec la case **« Attestation envoyée au client »** et la **date de chaque envoi**. Rappel dans le Récap tant qu'aucun envoi n'est enregistré, puis tous les 6 mois si la mission est toujours en cours (bouton « Nouvel envoi »). Badge « 📨 attestation » dans la liste des missions.
+
+## Recadrage des photos et enregistrement en PDF
+
+Toute photo ajoutée comme justificatif (dépenses, factures, devis, documents, relevés, planning…) ouvre un écran de **recadrage** : glisser les coins ou les bords du cadre, pivoter ↺ ↻, « Image entière ». « ✓ Valider (PDF) » enregistre la photo recadrée en **PDF A4** (≈ 20 à 300 Ko). « ＋ Page suivante » ajoute d'autres photos dans le même PDF (justificatif de plusieurs pages). « Garder la photo (sans PDF) » conserve l'image d'origine ; les PDF déjà existants ne sont pas modifiés. Aucun service externe : le PDF est construit sur l'appareil (`js/pdfmake.js`, `js/crop.js`).
