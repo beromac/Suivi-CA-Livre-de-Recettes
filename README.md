@@ -126,3 +126,8 @@ Page Imprimer : « … jusqu'au mois de » permet d'imprimer plusieurs mois cons
 ## Recadrage des photos et enregistrement en PDF
 
 Toute photo ajoutée comme justificatif (dépenses, factures, devis, documents, relevés, planning…) ouvre un écran de **recadrage** : glisser les coins ou les bords du cadre, pivoter ↺ ↻, « Image entière ». « ✓ Valider (PDF) » enregistre la photo recadrée en **PDF A4** (≈ 20 à 300 Ko). « ＋ Page suivante » ajoute d'autres photos dans le même PDF (justificatif de plusieurs pages). « Garder la photo (sans PDF) » conserve l'image d'origine ; les PDF déjà existants ne sont pas modifiés. Aucun service externe : le PDF est construit sur l'appareil (`js/pdfmake.js`, `js/crop.js`).
+
+## URSSAF : montant réel, paiement et dépense automatique
+
+- Chaque période affiche, à côté de l'estimation, le champ **« Montant demandé par l'URSSAF »** : saisissez le montant réel en cas d'écart (l'écart s'affiche ; champ vidé = estimation rétablie). Ce montant remplace l'estimation dans le Récap et la trésorerie (réparti au prorata du CA pour un trimestre).
+- **Paiement** : cochez « Payé / à payer » sur une ou plusieurs périodes (ou « Tout sélectionner »), puis « Enregistrer le paiement » : date, montant (modifiable), mode et **justificatif** (photo recadrée en PDF). Une **dépense « URSSAF »** est créée automatiquement dans le livre des dépenses ; « Annuler le paiement » la supprime.

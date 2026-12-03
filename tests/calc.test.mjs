@@ -256,3 +256,23 @@ test('attestation de vigilance : 6 mois et seuil de 5 000 € HT', () => {
   assert.equal(d.doc.id, 'b'); assert.equal(d.fin, '2027-02-01'); assert.equal(d.expiree, false);
   assert.equal(derniereVigilance({ documents: [{ id: 'a', categorie: 'vigilance', dateDocument: '2026-05-01' }] }, '2026-12-01').expiree, true);
 });
+
+import { urssafDuMois, duPeriode, paiementDe } from '../js/calc.js';
+test('montant URSSAF réel : remplace l\'estimation et se répartit sur la période', () => {
+  const mk = (extra) => ({ settings: { periodicite: 'trimestrielle', defaultRate: 20 }, depenses: [],
+    missions: [{ client: 'X', factures: [
+      { id: 'a', numero: '1', date: '2026-01-05', montantHT: 1000, dateEncaissement: '2026-01-10' },
+      { id: 'b', numero: '2', date: '2026-02-05', montantHT: 3000, dateEncaissement: '2026-02-10' }] }],
+    documents: extra });
+  const sans = mk([]);
+  assert.equal(urssafDuMois(sans, 2026, 1, 1000, 20), 200);
+  const decl = { id: 'urssaf-decl-2026-1-3', kind: 'declaration', annee: 2026, start: 1, end: 3, montantReel: 900, payeDepenseId: 'p1' };
+  const d = mk([decl]); d.depenses = [{ id: 'p1', categorie: 'urssaf', montantTTC: 900, date: '2026-04-20' }];
+  assert.equal(urssafDuMois(d, 2026, 1, 1000, 20), 225);   // 900 × 1000/4000
+  assert.equal(urssafDuMois(d, 2026, 2, 3000, 20), 675);
+  assert.equal(urssafDuMois(d, 2026, 3, 0, 20), 0);
+  assert.equal(duPeriode(d, 2026, { start: 1, end: 3, du: 800 }), 900);
+  assert.equal(duPeriode(sans, 2026, { start: 1, end: 3, du: 800 }), 800);
+  assert.equal(paiementDe(d, 2026, { start: 1, end: 3 }).id, 'p1');
+  assert.equal(paiementDe(mk([{ ...decl, payeDepenseId: 'absent' }]), 2026, { start: 1, end: 3 }), null);
+});

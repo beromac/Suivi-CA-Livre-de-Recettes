@@ -103,6 +103,27 @@ export const sumRecettes = (list) => ({
   ttc: round2(list.reduce((s, r) => s + r.ttc, 0)),
 });
 
+/** Déclaration URSSAF enregistrée dont la période couvre ce mois (période de même durée que la périodicité courante). */
+function declarationCouvrant(data, year, month) {
+  const step = (data.settings.periodicite || 'mensuelle') === 'trimestrielle' ? 3 : 1;
+  return (data.documents || []).find((d) => d.kind === 'declaration' && Number(d.annee) === year && d.end - d.start + 1 === step && d.start <= month && month <= d.end
+    && d.montantReel !== undefined && d.montantReel !== null && d.montantReel !== '') || null;
+}
+
+/** Cotisations dues pour un mois : estimation CA × taux, ou montant réel demandé par l'URSSAF s'il a été saisi (réparti au prorata du CA de la période). */
+export function urssafDuMois(data, year, month, htMois, rate) {
+  const estime = round2(htMois * rate / 100);
+  if (!month) return estime;
+  const d = declarationCouvrant(data, year, month);
+  if (!d) return estime;
+  const reel = round2(d.montantReel);
+  if (d.start === d.end) return reel;
+  const mois = []; for (let m = d.start; m <= d.end; m++) mois.push([m, sumRecettes(recettes(data, year, m)).ht]);
+  const total = mois.reduce((s, [, h]) => s + h, 0);
+  if (total <= 0) return month === d.end ? reel : 0;
+  return round2(reel * htMois / total);
+}
+
 export function summarize(data, year, month) {
   const rec = sumRecettes(recettes(data, year, month));
   const rate = rateFor(data.settings, year);
@@ -113,7 +134,7 @@ export function summarize(data, year, month) {
   const depensesTTC = round2(pro.reduce((s, d) => s + expenseAmounts(d, actif).ttc, 0));
   const urssafPaye = round2(deps.filter((d) => d.categorie === 'urssaf').reduce((s, d) => s + expenseAmounts(d).ttc, 0));
   const perso = round2(deps.filter((d) => d.categorie === 'perso').reduce((s, d) => s + expenseAmounts(d).ttc, 0));
-  const urssafDu = round2(rec.ht * rate / 100);
+  const urssafDu = urssafDuMois(data, year, month, rec.ht, rate);
   return {
     recettesHT: rec.ht, recettesTVA: rec.tva, recettesTTC: rec.ttc,
     depensesHT, depensesTTC, urssafDu, urssafPaye, perso, rate,
@@ -399,6 +420,10 @@ export const estPlanning = (d) => d && d.kind === 'planning';
 export const planningDe = (data, year, month) => (data.documents || []).find((d) => d.id === planningId(year, month) && (d.fileIds || []).length) || null;
 
 /** Déclaration enregistrée pour une période (ou null). */
+/** Cotisations de la période : montant réel saisi, sinon estimation. */
+export const duPeriode = (data, year, p) => { const d = declarationDe(data, year, p); return d && d.montantReel !== undefined && d.montantReel !== null && d.montantReel !== '' ? round2(d.montantReel) : p.du; };
+/** Dépense « paiement URSSAF » liée à une période (null si non payée ou dépense supprimée). */
+export const paiementDe = (data, year, p) => { const d = declarationDe(data, year, p); return d && d.payeDepenseId ? (data.depenses || []).find((x) => x.id === d.payeDepenseId) || null : null; };
 export const declarationDe = (data, year, p) => (data.documents || []).find((d) => d.id === declId(year, p.start, p.end)) || null;
 
 /** Avancement des déclarations d'une année : { total, faites, aFaire[] } (périodes déjà terminées seulement pour aFaire). */

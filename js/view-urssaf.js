@@ -1,9 +1,9 @@
-import { state, hooks, saveSettings, saveDocument, setYear } from './state.js';
-import { MOIS, periodes, rateFor, summarizeYear, declId, declarationDe, avancementDeclarations, yearsInData, estDeclaration, statutDocument } from './calc.js';
-import { openModal, field, FilePicker, viewFile } from './ui.js';
+import { state, hooks, saveSettings, saveDocument, setYear, saveDepense, deleteDepense } from './state.js';
+import { MOIS, periodes, rateFor, summarizeYear, declId, declarationDe, duPeriode, paiementDe, avancementDeclarations, yearsInData, estDeclaration, statutDocument } from './calc.js';
+import { openModal, field, options, confirmBox, FilePicker, viewFile } from './ui.js';
 import { openDocumentForm } from './view-documents.js';
 import { tauxFor } from './taux.js';
-import { esc, eur, fmtDate, today, pct } from './util.js';
+import { esc, eur, fmtDate, today, pct, uid } from './util.js';
 import { toast } from './ui.js';
 
 export function render() {
@@ -31,13 +31,28 @@ export function render() {
         <button class="btn small" data-decl="${p.start}-${p.end}">📎 ${n ? 'Modifier / ajouter' : 'Justificatif, attestation…'}</button>
       </div>${d && d.notes ? `<p class="muted" style="margin:.3rem 0 0">${esc(d.notes)}</p>` : ''}`;
   };
+  const payBlock = (p) => {
+    const dep = paiementDe(data, year, p);
+    const du = duPeriode(data, year, p);
+    if (dep) return `<div class="decl-head pay-ok"><span class="badge ok">✓ Payé le ${fmtDate(dep.date)} · ${eur(dep.montantTTC)}</span>
+        <span class="muted">${esc(dep.designation || '')}</span>
+        ${(dep.fileIds || []).map((id, i) => `<button class="btn small" data-view="${esc(id)}">📄 ${(dep.fileIds || []).length > 1 ? `Justificatif ${i + 1}` : 'Justificatif'}</button>`).join('')}
+        <button class="btn small" data-paid-edit="${esc(dep.id)}">Modifier la dépense</button>
+        <button class="btn small danger" data-unpay="${p.start}-${p.end}">Annuler le paiement</button></div>`;
+    return `<div class="decl-head"><label class="check"><input type="checkbox" data-sel="${p.start}-${p.end}"> Payé / à payer</label>
+        <span class="muted">${du > 0 ? `${eur(du)} à régler` : 'rien à régler'}</span><span class="badge warn">non payé</span></div>`;
+  };
   const card = (p, highlight) => `<div class="card period${highlight ? ' highlight' : ''}${(declarationDe(data, year, p) || {}).fait ? ' decl-ok' : ''}">
       <div class="period-head"><h3>${esc(p.label)} ${year}</h3><span class="muted">échéance habituelle : ${fmtDate(p.echeance)}</span></div>
       <div class="cards inner">
         <div><div class="card-label">Chiffre d'affaires à déclarer</div><div class="card-value">${eur(p.ht)}</div></div>
         <div><div class="card-label">Cotisations estimées (${pct(rate)} %)</div><div class="card-value">${eur(p.du)}</div></div>
+        <div><div class="card-label">Montant demandé par l'URSSAF</div>
+          <input class="reel" data-reel="${p.start}-${p.end}" inputmode="decimal" placeholder="${String(p.du).replace('.', ',')}" value="${(() => { const d = declarationDe(data, year, p); return d && d.montantReel !== undefined && d.montantReel !== null && d.montantReel !== '' ? String(d.montantReel).replace('.', ',') : ''; })()}">
+          ${(() => { const du = duPeriode(data, year, p); const e = Math.round((du - p.du) * 100) / 100; return e ? `<div class="muted">écart ${e > 0 ? '+' : ''}${eur(e)} vs estimation</div>` : '<div class="muted">à corriger si l\'URSSAF demande un autre montant</div>'; })()}</div>
       </div>
       ${declBlock(p)}
+      ${payBlock(p)}
       ${p.lignes.length ? `<details><summary>${p.lignes.length} facture(s) encaissée(s)</summary><div class="table-wrap"><table>
         <thead><tr><th>Encaissé le</th><th>N°</th><th>Client</th><th class="num">HT</th></tr></thead><tbody>
         ${p.lignes.map((r) => `<tr><td>${fmtDate(r.date)}</td><td>${esc(r.facture.numero)}</td><td>${esc(r.mission.client)}</td><td class="num">${eur(r.ht)}</td></tr>`).join('')}
@@ -74,6 +89,10 @@ export function render() {
         <select id="per"><option value="mensuelle"${per === 'mensuelle' ? ' selected' : ''}>Mensuelle</option><option value="trimestrielle"${per === 'trimestrielle' ? ' selected' : ''}>Trimestrielle</option></select></label></div>
     <p class="muted">Le chiffre d'affaires à déclarer est la somme des factures <strong>encaissées</strong> pendant la période (date d'encaissement), hors TVA. ${(() => { const t = tauxFor(data.settings.formeActivite, year, data.settings.versementLiberatoire); return t && rate === t.total ? `Le taux de ${pct(rate)} % = cotisations ${pct(t.cotis)} % + contribution à la formation professionnelle ${pct(t.cfp)} %${t.vl ? ` + versement libératoire ${pct(t.vl)} %` : ''}, ajusté automatiquement selon l'année.` : `Le taux de ${pct(rate)} % est modifiable dans les réglages.`; })()}</p>
     ${current ? `<h2>À déclarer maintenant</h2>${card(current, true)}` : ''}
+    <div class="card pay-bar"><strong>💳 Paiement des cotisations</strong>
+      <span class="muted">Cochez « Payé / à payer » sur une ou plusieurs périodes : le paiement est enregistré en <strong>une dépense « URSSAF »</strong> (livre des dépenses) avec son justificatif.</span>
+      <button class="btn small" data-selall>Tout sélectionner</button>
+      <button class="btn small primary" data-paysel disabled>Enregistrer le paiement (<span data-n>0</span>)</button></div>
     <p><span class="badge ${av.faites === av.total ? 'ok' : ''}">${av.faites} / ${av.total} déclarations faites en ${year}</span>${av.aFaire.length ? ` <span class="badge warn">${av.aFaire.length} période(s) passée(s) non déclarée(s)</span>` : ''}</p>
     <h2>Toutes les périodes</h2>
     ${list.map((p) => card(p, false)).join('')}
@@ -91,6 +110,26 @@ export function render() {
         await saveDocument({ ...cur, id: declId(year, p.start, p.end), kind: 'declaration', categorie: 'urssaf', annee: year, start: p.start, end: p.end,
           titre: `Déclaration URSSAF ${p.label} ${year}`, fileIds: cur.fileIds || [], ...patch });
       };
+      // --- montant réel demandé par l'URSSAF
+      root.querySelectorAll('[data-reel]').forEach((i) => i.addEventListener('change', async () => {
+        const p = findP(i.dataset.reel);
+        const v = i.value.trim() === '' ? '' : Math.round((Number(i.value.replace(/\s/g, '').replace(',', '.')) || 0) * 100) / 100;
+        await save(p, { montantReel: v });
+        toast(v === '' ? 'Montant estimé rétabli' : 'Montant URSSAF enregistré'); hooks.render();
+      }));
+      // --- paiement : sélection de périodes -> une dépense
+      const sels = () => [...root.querySelectorAll('[data-sel]')];
+      const majSel = () => { const n = new Set(sels().filter((c) => c.checked).map((c) => c.dataset.sel)).size; root.querySelector('[data-n]').textContent = n; root.querySelector('[data-paysel]').disabled = !n; };
+      sels().forEach((c) => c.addEventListener('change', () => { sels().filter((x) => x.dataset.sel === c.dataset.sel).forEach((x) => { x.checked = c.checked; }); majSel(); }));
+      root.querySelector('[data-selall]').addEventListener('click', () => { const all = sels().every((c) => c.checked); sels().forEach((c) => { c.checked = !all; }); majSel(); });
+      root.querySelector('[data-paysel]').addEventListener('click', () => openPayForm([...new Map(sels().filter((c) => c.checked).map((c) => [c.dataset.sel, findP(c.dataset.sel)])).values()].sort((a, b) => a.start - b.start), save));
+      root.querySelectorAll('[data-paid-edit]').forEach((b) => b.addEventListener('click', () => import('./view-livres.js').then((m) => m.openDepenseForm(state.data.depenses.find((d) => d.id === b.dataset.paidEdit)))));
+      root.querySelectorAll('[data-unpay]').forEach((b) => b.addEventListener('click', async () => {
+        const p = findP(b.dataset.unpay); const dep = paiementDe(state.data, year, p);
+        if (!dep || !(await confirmBox(`Annuler le paiement ? La dépense « ${dep.designation || 'URSSAF'} » (${eur(dep.montantTTC)}) et son justificatif seront supprimés.`, { ok: 'Annuler le paiement', danger: true }))) return;
+        for (const d of (state.data.documents || []).filter((x) => x.kind === 'declaration' && x.payeDepenseId === dep.id)) await saveDocument({ ...d, payeDepenseId: '', datePaiement: '' });
+        await deleteDepense(dep.id); toast('Paiement annulé'); hooks.render();
+      }));
       root.querySelectorAll('[data-fait]').forEach((c) => c.addEventListener('change', async () => {
         const p = findP(c.dataset.fait); const cur = declarationDe(data, year, p) || {};
         await save(p, { fait: c.checked, dateFait: c.checked ? (cur.dateFait || today()) : cur.dateFait, montantDeclare: cur.montantDeclare ?? p.ht });
@@ -112,6 +151,34 @@ export function render() {
       });
     },
   };
+}
+
+function openPayForm(periodes, save) {
+  const { year, data } = state;
+  const total = Math.round(periodes.reduce((s, p) => s + duPeriode(data, year, p), 0) * 100) / 100;
+  const labels = periodes.map((p) => p.label).join(', ');
+  const modal = openModal({
+    title: 'Paiement des cotisations URSSAF',
+    body: `<form class="form">
+      <p><strong>${esc(labels)} ${year}</strong> — ${periodes.map((p) => `${esc(p.label)} : ${eur(duPeriode(data, year, p))}`).join(' · ')}</p>
+      ${field('Montant payé (€) *', `<input name="montant" inputmode="decimal" required value="${String(total).replace('.', ',')}">`, 'Somme des périodes ; modifiez-le si le prélèvement réel est différent.')}
+      ${field('Date du paiement *', `<input name="date" type="date" required value="${today()}">`)}
+      ${field('Mode de paiement', `<select name="mode">${options(['Prélèvement', 'Virement', 'Carte bancaire', 'Chèque'].map((x) => [x, x]), 'Prélèvement')}</select>`)}
+      <div class="field"><span>Justificatif : avis d'appel, relevé, preuve de paiement (PDF ou photo)</span><div id="fp"></div></div>
+      <div class="form-actions"><span class="spacer"></span><button type="button" class="btn" data-close2>Annuler</button><button class="btn primary">Enregistrer le paiement</button></div></form>`,
+  });
+  const fp = new FilePicker(modal.$('#fp'), { ids: [], multiple: true });
+  modal.$('[data-close2]').addEventListener('click', () => modal.close());
+  modal.$('form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = Object.fromEntries(new FormData(e.target));
+    const montant = Math.round((Number(String(fd.montant).replace(/\s/g, '').replace(',', '.')) || 0) * 100) / 100;
+    const fileIds = await fp.commit();
+    const dep = { id: uid(), date: fd.date, fournisseur: 'URSSAF', designation: `Cotisations URSSAF ${labels} ${year}`, categorie: 'urssaf', montantTTC: montant, montantTVA: 0, mode: fd.mode, reference: '', fileIds, created: new Date().toISOString() };
+    await saveDepense(dep);
+    for (const p of periodes) await save(p, { payeDepenseId: dep.id, datePaiement: fd.date });
+    await fp.cleanup(); modal.close(); toast('Paiement enregistré dans les dépenses'); hooks.render();
+  });
 }
 
 function openDeclForm(p, save) {
