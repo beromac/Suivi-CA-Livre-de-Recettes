@@ -90,7 +90,7 @@ export function render() {
     <p class="muted">Le chiffre d'affaires à déclarer est la somme des factures <strong>encaissées</strong> pendant la période (date d'encaissement), hors TVA. ${(() => { const t = tauxFor(data.settings.formeActivite, year, data.settings.versementLiberatoire); return t && rate === t.total ? `Le taux de ${pct(rate)} % = cotisations ${pct(t.cotis)} % + contribution à la formation professionnelle ${pct(t.cfp)} %${t.vl ? ` + versement libératoire ${pct(t.vl)} %` : ''}, ajusté automatiquement selon l'année.` : `Le taux de ${pct(rate)} % est modifiable dans les réglages.`; })()}</p>
     ${current ? `<h2>À déclarer maintenant</h2>${card(current, true)}` : ''}
     <div class="card pay-bar"><strong>💳 Paiement des cotisations</strong>
-      <span class="muted">Cochez « Payé / à payer » sur une ou plusieurs périodes : le paiement est enregistré en <strong>une dépense « URSSAF »</strong> (livre des dépenses) avec son justificatif.</span>
+      <span class="muted">Cochez « Payé / à payer » sur une période : la fenêtre de paiement s'ouvre. Pour <strong>plusieurs périodes</strong> d'un coup : « Tout sélectionner » (ou cochez-les après la première sélection) puis « Enregistrer le paiement ». Résultat : <strong>une dépense « URSSAF »</strong> dans le livre des dépenses, avec son justificatif.</span>
       <button class="btn small" data-selall>Tout sélectionner</button>
       <button class="btn small primary" data-paysel disabled>Enregistrer le paiement (<span data-n>0</span>)</button></div>
     <p><span class="badge ${av.faites === av.total ? 'ok' : ''}">${av.faites} / ${av.total} déclarations faites en ${year}</span>${av.aFaire.length ? ` <span class="badge warn">${av.aFaire.length} période(s) passée(s) non déclarée(s)</span>` : ''}</p>
@@ -120,7 +120,13 @@ export function render() {
       // --- paiement : sélection de périodes -> une dépense
       const sels = () => [...root.querySelectorAll('[data-sel]')];
       const majSel = () => { const n = new Set(sels().filter((c) => c.checked).map((c) => c.dataset.sel)).size; root.querySelector('[data-n]').textContent = n; root.querySelector('[data-paysel]').disabled = !n; };
-      sels().forEach((c) => c.addEventListener('change', () => { sels().filter((x) => x.dataset.sel === c.dataset.sel).forEach((x) => { x.checked = c.checked; }); majSel(); }));
+      sels().forEach((c) => c.addEventListener('change', () => {
+        const autres = sels().some((x) => x.checked && x.dataset.sel !== c.dataset.sel);
+        sels().filter((x) => x.dataset.sel === c.dataset.sel).forEach((x) => { x.checked = c.checked; });
+        majSel();
+        // Une seule période cochée : la fenêtre de paiement s'ouvre tout de suite (pas besoin du bouton du haut).
+        if (c.checked && !autres) openPayForm([findP(c.dataset.sel)], save, () => { sels().forEach((x) => { x.checked = false; }); majSel(); });
+      }));
       root.querySelector('[data-selall]').addEventListener('click', () => { const all = sels().every((c) => c.checked); sels().forEach((c) => { c.checked = !all; }); majSel(); });
       root.querySelector('[data-paysel]').addEventListener('click', () => openPayForm([...new Map(sels().filter((c) => c.checked).map((c) => [c.dataset.sel, findP(c.dataset.sel)])).values()].sort((a, b) => a.start - b.start), save));
       root.querySelectorAll('[data-paid-edit]').forEach((b) => b.addEventListener('click', () => import('./view-livres.js').then((m) => m.openDepenseForm(state.data.depenses.find((d) => d.id === b.dataset.paidEdit)))));
@@ -153,12 +159,13 @@ export function render() {
   };
 }
 
-function openPayForm(periodes, save) {
+function openPayForm(periodes, save, onCancel) {
   const { year, data } = state;
   const total = Math.round(periodes.reduce((s, p) => s + duPeriode(data, year, p), 0) * 100) / 100;
   const labels = periodes.map((p) => p.label).join(', ');
   const modal = openModal({
     title: 'Paiement des cotisations URSSAF',
+    onClose: onCancel,
     body: `<form class="form">
       <p><strong>${esc(labels)} ${year}</strong> — ${periodes.map((p) => `${esc(p.label)} : ${eur(duPeriode(data, year, p))}`).join(' · ')}</p>
       ${field('Montant payé (€) *', `<input name="montant" inputmode="decimal" required value="${String(total).replace('.', ',')}">`, 'Somme des périodes ; modifiez-le si le prélèvement réel est différent.')}
@@ -168,7 +175,7 @@ function openPayForm(periodes, save) {
       <div class="form-actions"><span class="spacer"></span><button type="button" class="btn" data-close2>Annuler</button><button class="btn primary">Enregistrer le paiement</button></div></form>`,
   });
   const fp = new FilePicker(modal.$('#fp'), { ids: [], multiple: true });
-  modal.$('[data-close2]').addEventListener('click', () => modal.close());
+  modal.$('[data-close2]').addEventListener('click', () => { modal.close(); if (onCancel) onCancel(); });
   modal.$('form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = Object.fromEntries(new FormData(e.target));
