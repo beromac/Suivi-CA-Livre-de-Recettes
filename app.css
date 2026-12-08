@@ -41,7 +41,7 @@ main { max-width: 1100px; margin: 0 auto; padding: 1rem; outline: none; }
 
 @media (max-width: 760px) {
   .mainnav { position: fixed; inset: auto 0 0 0; z-index: 20; border-top: 1px solid var(--line); border-bottom: 0; padding-bottom: env(safe-area-inset-bottom); justify-content: space-around; }
-  .mainnav a { flex: 1; flex-direction: column; gap: 0; padding: .4rem .1rem; font-size: .68rem; border-bottom: 0; border-top: 3px solid transparent; align-items: center; }
+  .mainnav a { flex: 1 0 auto; min-width: 3.9rem; flex-direction: column; gap: 0; padding: .4rem .1rem; font-size: .68rem; border-bottom: 0; border-top: 3px solid transparent; align-items: center; }
   .mainnav a i { font-size: 1.25rem; }
   .mainnav a.active { border-top-color: var(--accent); }
   main { padding-bottom: calc(var(--nav-h) + 1.5rem + env(safe-area-inset-bottom)); }
@@ -163,3 +163,128 @@ body.modal-open { overflow: hidden; }
 .sheet td, .sheet th { overflow-wrap: anywhere; }
 #print-root .sheet { overflow-x: auto; }
 @media print { #print-root .sheet { overflow: visible; } }
+
+/* Relevés de banque : cases « mois précédent / suivant » */
+.flags { display: flex; flex-wrap: wrap; gap: .1rem .7rem; margin-top: .25rem; }
+.flag { font-size: .78rem; color: var(--muted); white-space: nowrap; }
+
+/* Graphiques */
+.charts { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); margin: .6rem 0 1.2rem; }
+.chart-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: .8rem 1rem; box-shadow: var(--shadow); break-inside: avoid; }
+.chart-card h3 { margin: 0 0 .5rem; font-size: 1rem; }
+svg.chart { width: 100%; height: auto; display: block; color: var(--ink); }
+svg.chart .grid { stroke: var(--line); stroke-width: 1; }
+svg.chart .tick { fill: var(--muted); font-size: 11px; }
+svg.chart .donut-v { fill: var(--ink); font-size: 15px; font-weight: 700; }
+.legend { display: flex; flex-wrap: wrap; gap: .3rem 1rem; margin-top: .4rem; font-size: .85rem; color: var(--muted); }
+.legend i, .donut-legend i { display: inline-block; width: .8rem; height: .8rem; border-radius: 3px; margin-right: .4rem; vertical-align: -1px; flex: none; }
+.donut-wrap { display: flex; flex-wrap: wrap; gap: 1rem 2rem; align-items: center; }
+.donut-wrap svg.chart { width: 220px; flex: none; }
+.donut-legend { list-style: none; margin: 0; padding: 0; flex: 1 1 260px; }
+.donut-legend li { display: flex; align-items: center; gap: .5rem; padding: .3rem 0; border-bottom: 1px solid var(--line); }
+.donut-legend .who { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.donut-legend .pc { width: 4.2rem; color: var(--muted); }
+@media print { .charts { grid-template-columns: 1fr; } .chart-card { box-shadow: none; } }
+/* Impression : les 4 graphiques tiennent sur une seule page A4, séparée des tableaux */
+@media print {
+  .charts-block { break-before: page; break-after: page; }
+  .charts-block h2 { margin: 0 0 2mm; font-size: 14pt; }
+  .charts-block .charts { grid-template-columns: 1fr 1fr; gap: 2.5mm; margin: 0; }
+  .charts-block .chart-card { padding: 1.5mm 2.5mm; break-inside: avoid; min-width: 0; }
+  .charts-block .chart-card:nth-child(-n+2) { grid-column: 1 / -1; }
+  .charts-block .chart-card h3 { font-size: 9.5pt; margin: 0 0 .5mm; }
+  .charts-block .legend { font-size: 7.5pt; margin-top: .5mm; }
+  .charts-block svg.chart { margin: 0 auto; }
+  .charts-block .chart-card:nth-child(-n+2) svg.chart { max-height: 52mm; }
+  .charts-block .donut-wrap { flex-wrap: nowrap; gap: 2.5mm; align-items: flex-start; }
+  .charts-block .donut-wrap svg.chart { width: 32mm; flex: none; max-height: none; }
+  .charts-block .donut-legend { font-size: 7.5pt; flex: 1 1 0; min-width: 0; }
+  .charts-block .donut-legend li { padding: .6mm 0; gap: 1.5mm; }
+  .charts-block .donut-legend .pc { width: 9mm; }
+  .charts-block .donut-legend i { width: 2.5mm; height: 2.5mm; margin: 0; }
+}
+
+/* Documents administratifs */
+.docs { display: grid; gap: .8rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
+.doc-actions { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .5rem; align-items: center; }
+
+tbody tr.sub td { background: var(--accent-soft); font-weight: 600; }
+
+/* Encarts du Récap : une couleur par thème */
+.card[class*="t-"] { --tc: var(--accent); --tb: var(--accent-soft); background: var(--tb); border-color: var(--tc); border-left-width: 5px; }
+.card[class*="t-"] .card-label { color: var(--tc); font-weight: 700; }
+.card[class*="t-"] .card-value { color: var(--tc); }
+.card.t-ca      { --tc: #1d6b33; --tb: #e2f4e7; }  /* encaissements : vert */
+.card.t-urssaf  { --tc: #b45309; --tb: #fff0dc; }  /* cotisations : orange */
+.card.t-dep     { --tc: #b3261e; --tb: #fdeceb; }  /* dépenses : rouge */
+.card.t-treso   { --tc: #0b6e63; --tb: #e0f2ef; }  /* trésorerie : turquoise */
+.card.t-perso   { --tc: #6b3fa0; --tb: #f1eafa; }  /* virements perso : violet */
+.card.t-tva     { --tc: #8a6d00; --tb: #fdf6d3; }  /* seuil de TVA : jaune */
+.card.t-plafond { --tc: #a21f5c; --tb: #fbe9f2; }  /* plafond de CA : rose */
+@media (prefers-color-scheme: dark) {
+  .card.t-ca      { --tc: #7fd49a; --tb: #163321; }
+  .card.t-urssaf  { --tc: #f4a95b; --tb: #3a2410; }
+  .card.t-dep     { --tc: #ff8f86; --tb: #3b1916; }
+  .card.t-treso   { --tc: #3cbfae; --tb: #17332f; }
+  .card.t-perso   { --tc: #c4a2f0; --tb: #2a1f3d; }
+  .card.t-tva     { --tc: #e8cf5a; --tb: #38310f; }
+  .card.t-plafond { --tc: #f08fbc; --tb: #3d1a2c; }
+}
+
+/* Impôts */
+.tabs { display: flex; gap: .4rem; flex-wrap: wrap; margin: .6rem 0 1rem; }
+.tab { border: 1px solid var(--line); background: var(--surface); color: var(--ink); padding: .5rem .9rem; border-radius: 999px; font: inherit; cursor: pointer; }
+.tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+.case { display: inline-block; padding: .15rem .5rem; border: 2px solid var(--accent); border-radius: 6px; font-size: 1.1rem; letter-spacing: .04em; }
+.grid2 { display: grid; gap: .6rem 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
+form.simu .checks { display: grid; gap: .3rem; margin: .5rem 0; }
+form.simu details { margin: .6rem 0; }
+table.compare th.best { color: var(--accent); }
+table.compare tr.total td { background: var(--accent-soft); font-size: 1.05rem; }
+table.compare td.num { white-space: nowrap; }
+details.detail { margin: .6rem 0 1rem; }
+@media print { .tabs { display: none; } }
+.notice.ok { background: var(--accent-soft); }
+
+/* Impression groupée : récapitulatif + livres sur une même feuille */
+.sheet.combo { font-size: 9pt; }
+.sheet.combo table { font-size: 7.5pt; } .sheet.combo th { font-size: 7pt; }
+.sheet.combo th, .sheet.combo td { padding: .8mm 1.2mm; }
+.sheet.combo h2.combo-title { font-size: 11pt; margin: 4mm 0 1.5mm; padding-bottom: 1mm; border-bottom: 1px solid #111; }
+.sheet.combo .combo-part + .combo-part { margin-top: 3mm; }
+.sheet.combo .doc-head { margin-bottom: 2mm; }
+.sheet.combo .combo-part:first-child .charts-block { break-before: page; }
+.decl-ok { border-left: 4px solid var(--ok, #2a8a4a); }
+.decl-head { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin-top: .6rem; }
+.decl-head label.check { font-weight: 600; }
+.hist td, .hist th { white-space: nowrap; }
+
+/* Planning en miniature sur la feuille de récapitulatif */
+.planning-mini { margin: 0 0 2mm; break-inside: avoid; }
+.planning-mini.right { float: right; margin-left: 4mm; }
+.planning-mini.left { float: left; margin-right: 4mm; }
+.planning-mini img { width: 100%; display: block; border: .3mm solid #999; }
+.planning-card { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .6rem 0; }
+.planning-card .muted { flex-basis: 100%; }
+.inline-opts { display: flex; flex-wrap: wrap; gap: .8rem 1.2rem; margin: .2rem 0 .6rem 1.7rem; }
+
+/* le tableau récapitulatif se place à côté du planning plutôt qu'en dessous */
+.sheet .planning-mini + .doc-head + .table-wrap { overflow: hidden; }
+.sheet .planning-mini + .doc-head { overflow: hidden; }
+
+/* Recadrage des photos de justificatifs */
+.crop-overlay { position: fixed; inset: 0; z-index: 1000; background: rgba(8, 10, 14, .97); display: flex; align-items: center; justify-content: center; padding: 8px; }
+.crop-box { width: min(1040px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 8px; color: #fff; }
+.crop-title { font-weight: 700; font-size: 1.05rem; }
+.crop-stage { display: flex; justify-content: center; touch-action: none; }
+.crop-stage canvas { max-width: 100%; touch-action: none; cursor: crosshair; border-radius: 4px; }
+.crop-hint { font-size: .85rem; opacity: .8; }
+.crop-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.crop-actions .spacer { flex: 1; }
+@media print { .crop-overlay { display: none; } }
+
+/* URSSAF : montant réel et paiement */
+input.reel { width: 100%; max-width: 9rem; padding: .35rem .5rem; font: inherit; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); }
+.pay-bar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .6rem 0; }
+.pay-bar .muted { flex-basis: 100%; }
+.pay-ok { border-left: 4px solid var(--ok, #2a8a4a); padding-left: .5rem; }
