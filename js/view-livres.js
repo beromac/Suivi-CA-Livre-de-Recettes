@@ -141,7 +141,7 @@ export function openDepenseForm(d = null, month = 0, kmMode = false) {
     title: km0 ? (d ? 'Modifier le trajet' : 'Nouveau trajet (frais kilométriques)') : (d ? 'Modifier la dépense' : 'Nouvelle dépense'),
     body: `<form class="form">
       ${field('Date *', `<input name="date" type="date" required value="${esc(cur.date)}">`)}
-      ${km0 ? '<input type="hidden" name="categorie" value="km">' : field('Catégorie', `<select name="categorie">${options(Object.entries(CATEGORIES), cur.categorie)}</select>`)}
+      ${km0 ? '<input type="hidden" name="categorie" value="km">' : field('Catégorie', `<select name="categorie">${options(Object.entries(CATEGORIES), cur.categorie)}</select>`, 'Impôts et taxes : CFE (avis en novembre, à payer avant la mi-décembre), taxe foncière professionnelle… Pas de TVA sur ces montants.')}
       ${field('Magasin / mission (bénéficiaire)', `<select name="missionId"><option value="">— autre : saisie libre —</option>${[...data.missions].sort((a, b) => String(a.client).localeCompare(String(b.client))).map((m) => `<option value="${esc(m.id)}"${cur.missionId === m.id ? ' selected' : ''}>${esc(m.client)}${m.ref ? ` (${esc(m.ref)})` : ''}${Number(m.kmAR) > 0 ? ` — ${esc(String(m.kmAR).replace('.', ','))} km A/R` : ''}</option>`).join('')}</select>`, 'Choisir un magasin remplit automatiquement le bénéficiaire.')}
       ${field(km0 ? 'Magasin / lieu du déplacement *' : 'Fournisseur / bénéficiaire *', `<input name="fournisseur" required value="${esc(cur.fournisseur)}" autocomplete="off">`)}
       ${field(km0 ? 'Motif du déplacement' : 'Désignation', `<input name="designation" value="${esc(cur.designation)}">`)}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { recettes, summarize, summarizeYear, periodes, enAttente, nextFactureNumber, factureAmounts, defaultSettings, margeTva, rateFor, suiviMois, simulationTva, isAssujetti, expenseAmounts, relevesAImprimer, caParClient, caCumule, statutDocument, fraisKm, totauxKm, depenses, depensesParCategorie } from '../js/calc.js';
+import { CATEGORIES, HORS_DEPENSES, recettes, summarize, summarizeYear, periodes, enAttente, nextFactureNumber, factureAmounts, defaultSettings, margeTva, rateFor, suiviMois, simulationTva, isAssujetti, expenseAmounts, relevesAImprimer, caParClient, caCumule, statutDocument, fraisKm, totauxKm, depenses, depensesParCategorie } from '../js/calc.js';
 
 const fac = (id, ht, enc, extra = {}) => ({ id, numero: id, date: '2026-01-05', montantHT: ht, tvaTaux: 0, dateEncaissement: enc, ...extra });
 const mk = (factures, depenses = [], settings = {}) => ({
@@ -275,4 +275,12 @@ test('montant URSSAF réel : remplace l\'estimation et se répartit sur la péri
   assert.equal(duPeriode(sans, 2026, { start: 1, end: 3, du: 800 }), 800);
   assert.equal(paiementDe(d, 2026, { start: 1, end: 3 }).id, 'p1');
   assert.equal(paiementDe(mk([{ ...decl, payeDepenseId: 'absent' }]), 2026, { start: 1, end: 3 }), null);
+});
+
+test('catégorie « Impôts et taxes (CFE) » : dépense professionnelle comptée dans les dépenses', () => {
+  assert.ok(CATEGORIES.impots);
+  assert.ok(!HORS_DEPENSES.includes('impots'));
+  const data = { settings: { tvaAssujetti: false, defaultRate: 20 }, missions: [], documents: [],
+    depenses: [{ id: 'c', date: '2026-12-10', categorie: 'impots', fournisseur: 'DGFiP', designation: 'CFE 2026', montantTTC: 230, montantTVA: 0 }] };
+  assert.equal(summarize(data, 2026, 12).depensesHT, 230);
 });

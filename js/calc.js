@@ -8,6 +8,7 @@ export const CATEGORIES = {
   fournitures: 'Fournitures / matériel',
   services: 'Abonnements / logiciels',
   assurance: 'Assurance',
+  impots: 'Impôts et taxes (CFE…)',
   autre: 'Autre',
   urssaf: 'Paiement URSSAF',
   perso: 'Virement perso',
