@@ -1,3 +1,4 @@
+import { retraiteAnnee } from './retraite.js';
 import { state, hooks, releveOf, updateReleve } from './state.js';
 import { MOIS, summarizeYear, enAttente, margeTva, margePlafond, suiviMois, isAssujetti } from './calc.js';
 import { esc, eur, fmtDate, pct } from './util.js';
@@ -37,6 +38,17 @@ export function openReleve(year, month) {
     await fp.cleanup();
     modal.close(); toast('Relevé enregistré'); hooks.render();
   });
+}
+
+function retraiteCard(data, year) {
+  const r = retraiteAnnee(data, year);
+  if (!r) return `<div class="card t-retraite"><div class="card-label">Trimestres de retraite</div><div class="card-value">—</div><div class="muted">Choisissez votre forme d'activité dans les <a href="#/reglages">Réglages</a>.</div></div>`;
+  const sous = r.trimestres >= 4 ? `les 4 trimestres sont validés (CA ≥ ${eur(r.seuils[3])})`
+    : `encore ${eur(r.manque)} de CA pour le ${r.trimestres + 1}ᵉ (à ${eur(r.prochain)})`;
+  return `<div class="card t-retraite" title="Estimation : 150 h de SMIC (${String(r.smic).replace('.', ',')} €/h) par trimestre, sur le CA après abattement de ${Math.round(r.abattement * 100)} %${r.smicExact ? '' : `. SMIC ${r.smicAnnee} utilisé, à mettre à jour`}">
+    <div class="card-label">Trimestres de retraite ${year}</div>
+    <div class="card-value">${r.trimestres} / 4</div>
+    <div class="muted">${sous}${r.estimation ? ' · à vérifier' : ''}${r.smicExact ? '' : ' ⚠'}</div></div>`;
 }
 
 export function render() {
@@ -79,6 +91,7 @@ export function render() {
       <div class="card t-perso"><div class="card-label">Virements personnels</div><div class="card-value">${eur(t.perso)}</div><div class="muted">${nbPerso} virement${nbPerso > 1 ? 's' : ''} cumulé${nbPerso > 1 ? 's' : ''} en ${year}</div></div>
       ${!tvaOn && tva.seuil ? `<div class="card t-tva"><div class="card-label">Avant le seuil de TVA</div><div class="card-value">${tva.reste >= 0 ? eur(tva.reste) : 'Seuil dépassé'}</div><div class="muted">${tva.reste >= 0 && tva.jours != null ? `≈ ${String(tva.jours).replace('.', ',')} jours à ${eur(tva.tjm)}` : `de ${eur(-tva.reste)} au-dessus de ${eur(tva.seuil)}`}</div></div>` : ''}
       ${plaf.plafond ? `<div class="card t-plafond"><div class="card-label">Avant le plafond de CA</div><div class="card-value">${plaf.reste >= 0 ? eur(plaf.reste) : 'Plafond dépassé'}</div><div class="muted">${Math.round(plaf.pct * 100)} % de ${eur(plaf.plafond)} utilisés${plaf.reste < 0 ? ` (dépassé de ${eur(-plaf.reste)})` : ''}</div></div>` : ''}
+      ${retraiteCard(data, year)}
     </div>
     <p class="muted">Le chiffre d'affaires est compté dans le mois de la <strong>date d'encaissement</strong> de chaque facture.</p>
     <div class="table-wrap"><table>

@@ -131,3 +131,7 @@ Toute photo ajoutée comme justificatif (dépenses, factures, devis, documents, 
 
 - Chaque période affiche, à côté de l'estimation, le champ **« Montant demandé par l'URSSAF »** : saisissez le montant réel en cas d'écart (l'écart s'affiche ; champ vidé = estimation rétablie). Ce montant remplace l'estimation dans le Récap et la trésorerie (réparti au prorata du CA pour un trimestre).
 - **Paiement** : cochez « Payé / à payer » sur une ou plusieurs périodes (ou « Tout sélectionner »), puis « Enregistrer le paiement » : date, montant (modifiable), mode et **justificatif** (photo recadrée en PDF). Une **dépense « URSSAF »** est créée automatiquement dans le livre des dépenses ; « Annuler le paiement » la supprime.
+
+## Trimestres de retraite (Récap)
+
+Carte « Trimestres de retraite » après le plafond de CA : trimestres validés sur 4 et CA encore nécessaire pour le suivant. Règle : 1 trimestre = 150 h de SMIC horaire (au 1er janvier) de revenu, soit le CA encaissé moins l'abattement du régime micro (71 % / 50 % / 34 %) ; 300 h = 2, 450 h = 3, 600 h = 4 (maximum). Estimation : votre relevé de carrière (info-retraite.fr) fait foi. **À mettre à jour chaque année** : SMIC horaire dans `js/retraite.js` (`SMIC_HORAIRE`) ; sans mise à jour, le dernier SMIC connu est utilisé avec un ⚠.
